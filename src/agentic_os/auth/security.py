@@ -1,41 +1,32 @@
-import base64
-import hashlib
-import hmac
-import json
 import os
 import secrets
-import time
-from typing import Dict, List, Optional
+from datetime import datetime, timedelta, timezone
 
-from fastapi import Depends, HTTPException, Security, status
+import jwt
+from fastapi import Depends, HTTPException, Request, Security, status
 from fastapi.security import OAuth2PasswordBearer, SecurityScopes
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
+from pwdlib import PasswordHash
 
-# Secret key for HS256 JWT signing (override via AGENTIC_OS_JWT_SECRET in production)
-JWT_SECRET = os.environ.get("AGENTIC_OS_JWT_SECRET", "agentic-os-fyp-2026-dev-secret-key-change-in-prod")
-JWT_ALGORITHM = "HS256"
+from src.agentic_os.auth.store import UserRecord, auth_store
+
 ACCESS_TOKEN_EXPIRE_SECONDS = 3600
+SESSION_COOKIE = "agentic_os_session"
+TOKEN_ISSUER = "agentic-os"
+_PASSWORD_HASH = PasswordHash.recommended()
+_DUMMY_HASH = _PASSWORD_HASH.hash(secrets.token_urlsafe(32))
+_PROCESS_SIGNING_SECRET = secrets.token_urlsafe(48)
 
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl="/api/v1/auth/token",
     scopes={
-        "pipeline:run": "Execute the 13-agent opportunity discovery pipeline",
-        "agent:run": "Execute live MCP + SKILL.md ReAct agent loops",
-        "memo:approve": "Approve human-in-the-loop checkpoints and unlock memos",
-        "admin:read": "Inspect platform users and audit telemetry",
+        "pipeline:run": "Execute the opportunity discovery pipeline",
+        "agent:run": "Execute live MCP agents",
+        "memo:approve": "Approve checkpoints and unlock memos",
+        "admin:read": "Inspect platform users",
     },
+    auto_error=False,
 )
-
-
-class UserRecord(BaseModel):
-    user_id: str
-    email: str
-    full_name: str
-    role: str = "founder"  # "founder" | "admin"
-    scopes: List[str] = Field(default_factory=lambda: ["pipeline:run", "agent:run", "memo:approve"])
-    hashed_password: str
-    auth_provider: str = "local"  # "local" | "google" | "github"
-    is_active: bool = True
 
 
 class PublicUser(BaseModel):
@@ -43,140 +34,100 @@ class PublicUser(BaseModel):
     email: str
     full_name: str
     role: str
-    scopes: List[str]
+    scopes: list[str]
     auth_provider: str
 
+    @classmethod
+    def from_record(cls, user: UserRecord, scopes: list[str] | None = None):
+        return cls(
+            user_id=user.user_id,
+            email=user.email,
+            full_name=user.full_name,
+            role=user.role,
+            scopes=user.scopes if scopes is None else scopes,
+            auth_provider=user.auth_provider,
+        )
 
-def hash_password(password: str, salt: Optional[str] = None) -> str:
-    salt = salt or secrets.token_hex(16)
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000)
-    return f"{salt}${dk.hex()}"
+
+def hash_password(password: str) -> str:
+    return _PASSWORD_HASH.hash(password)
 
 
-def verify_password(password: str, stored_hash: str) -> bool:
-    try:
-        salt, expected_hex = stored_hash.split("$", 1)
-    except ValueError:
+def verify_password(password: str, stored_hash: str | None) -> bool:
+    if len(password) > 128:
         return False
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000)
-    return hmac.compare_digest(dk.hex(), expected_hex)
+    return _PASSWORD_HASH.verify(password, stored_hash or _DUMMY_HASH) and stored_hash is not None
 
 
-def _b64url_encode(data: bytes) -> str:
-    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+def signing_secret() -> str:
+    secret = os.environ.get("AGENTIC_OS_JWT_SECRET")
+    if secret and len(secret.encode()) < 32:
+        raise RuntimeError("AGENTIC_OS_JWT_SECRET must be at least 32 bytes")
+    return secret or _PROCESS_SIGNING_SECRET
 
 
-def _b64url_decode(data: str) -> bytes:
-    padding = "=" * (-len(data) % 4)
-    return base64.urlsafe_b64decode(data + padding)
+def create_access_token(user: UserRecord, scopes: list[str]) -> str:
+    now = datetime.now(timezone.utc)
+    return jwt.encode(
+        {
+            "sub": user.user_id,
+            "iss": TOKEN_ISSUER,
+            "scopes": scopes,
+            "iat": now,
+            "exp": now + timedelta(seconds=ACCESS_TOKEN_EXPIRE_SECONDS),
+        },
+        signing_secret(),
+        algorithm="HS256",
+    )
 
 
-def create_access_token(
-    subject: str,
-    role: str,
-    scopes: List[str],
-    expires_delta: int = ACCESS_TOKEN_EXPIRE_SECONDS,
-) -> str:
-    now = int(time.time())
-    header = {"alg": JWT_ALGORITHM, "typ": "JWT"}
-    payload = {
-        "sub": subject,
-        "role": role,
-        "scopes": scopes,
-        "iat": now,
-        "exp": now + expires_delta,
-    }
-    header_b64 = _b64url_encode(json.dumps(header, separators=(",", ":")).encode("utf-8"))
-    payload_b64 = _b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
-    signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
-    sig = hmac.new(JWT_SECRET.encode("utf-8"), signing_input, hashlib.sha256).digest()
-    return f"{header_b64}.{payload_b64}.{_b64url_encode(sig)}"
+def decode_access_token(token: str) -> dict:
+    return jwt.decode(
+        token, signing_secret(), algorithms=["HS256"], issuer=TOKEN_ISSUER,
+        options={"require": ["sub", "iss", "iat", "exp", "scopes"]},
+    )
 
 
-def decode_access_token(token: str) -> Dict:
-    try:
-        parts = token.split(".")
-        if len(parts) != 3:
-            raise ValueError("Invalid token format")
-        header_b64, payload_b64, sig_b64 = parts
-        signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
-        expected_sig = hmac.new(JWT_SECRET.encode("utf-8"), signing_input, hashlib.sha256).digest()
-        actual_sig = _b64url_decode(sig_b64)
-        if not hmac.compare_digest(expected_sig, actual_sig):
-            raise ValueError("Invalid token signature")
-        payload = json.loads(_b64url_decode(payload_b64).decode("utf-8"))
-        if int(payload.get("exp", 0)) < int(time.time()):
-            raise ValueError("Token expired")
-        return payload
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Could not validate credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from exc
-
-
-# In-memory user store seeded with default FYP demo accounts
-USER_DB: Dict[str, UserRecord] = {
-    "ahmed@nu.edu.pk": UserRecord(
-        user_id="usr-founder-01",
-        email="ahmed@nu.edu.pk",
-        full_name="Ahmed Raza",
-        role="founder",
-        scopes=["pipeline:run", "agent:run", "memo:approve"],
-        hashed_password=hash_password("founder123"),
-        auth_provider="local",
-    ),
-    "admin@nu.edu.pk": UserRecord(
-        user_id="usr-admin-01",
-        email="admin@nu.edu.pk",
-        full_name="FYP Evaluator Admin",
-        role="admin",
-        scopes=["pipeline:run", "agent:run", "memo:approve", "admin:read"],
-        hashed_password=hash_password("admin123"),
-        auth_provider="local",
-    ),
-}
+def require_workspace_request(request: Request) -> None:
+    # A cross-origin page cannot add this header without a permitted CORS preflight.
+    if request.headers.get("X-Workspace-Request") != "1":
+        raise HTTPException(status_code=403, detail="Missing workspace request header.")
 
 
 def get_current_user(
+    request: Request,
     security_scopes: SecurityScopes,
-    token: str = Depends(oauth2_scheme),
+    token: str | None = Depends(oauth2_scheme),
 ) -> PublicUser:
-    authenticate_value = f'Bearer scope="{security_scopes.scope_str}"' if security_scopes.scopes else "Bearer"
-    payload = decode_access_token(token)
-    email = payload.get("sub")
-    if not email or email not in USER_DB:
+    scopes = None
+    if token:
+        try:
+            payload = decode_access_token(token)
+            scopes = payload["scopes"]
+            user = auth_store().by_id(payload["sub"])
+        except jwt.InvalidTokenError:
+            user = None
+    elif session := request.cookies.get(SESSION_COOKIE):
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            require_workspace_request(request)
+        user = auth_store().session_user(session)
+    else:
+        user = None
+
+    if user is None or not user.can_sign_in:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found or inactive",
-            headers={"WWW-Authenticate": authenticate_value},
+            detail="Sign in to continue.",
+            headers={"WWW-Authenticate": "Bearer"},
         )
-
-    user = USER_DB[email]
-    if not user.is_active:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive user")
-
-    token_scopes = set(payload.get("scopes", []))
+    granted = [scope for scope in user.scopes if scopes is None or scope in scopes]
     for required_scope in security_scopes.scopes:
-        if required_scope not in token_scopes:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Not enough permissions. Missing scope: {required_scope}",
-                headers={"WWW-Authenticate": authenticate_value},
-            )
-
-    return PublicUser(
-        user_id=user.user_id,
-        email=user.email,
-        full_name=user.full_name,
-        role=user.role,
-        scopes=user.scopes,
-        auth_provider=user.auth_provider,
-    )
+        if required_scope not in granted:
+            raise HTTPException(status_code=403, detail=f"Missing permission: {required_scope}.")
+    return PublicUser.from_record(user, granted)
 
 
 def require_admin(current_user: PublicUser = Security(get_current_user, scopes=["admin:read"])) -> PublicUser:
     if current_user.role != "admin":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin role required")
+        raise HTTPException(status_code=403, detail="Admin role required.")
     return current_user

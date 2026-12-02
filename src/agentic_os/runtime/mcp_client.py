@@ -39,6 +39,9 @@ class MCPStdioClient:
                 self.command = srv.get("command", sys.executable)
                 self.args = srv.get("args", ["-m", "mcp_servers.agentic_os_mcp.server"])
                 self.env = srv.get("env", {})
+                if config_path is None and server_name == "agentic-os-engine" and self.command == "python":
+                    self.command = sys.executable
+                    self.env = {**self.env, "PYTHONPATH": str(root)}
                 return
 
         self.command = sys.executable

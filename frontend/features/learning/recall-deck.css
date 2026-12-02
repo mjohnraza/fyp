@@ -1,0 +1,12 @@
+.recall-deck { padding: 15px; border: 1px solid #e9d9d1; background: #f8eeea; border-radius: 14px; }
+.recall-progress, .recall-controls { display: flex; align-items: center; justify-content: space-between; gap: 7px; flex-wrap: wrap; }
+.recall-progress { margin-bottom: 10px; font-size: var(--text-control); color: var(--muted); }
+.recall-card { min-height: 182px; padding: clamp(14px, 4vw, 25px); border: 1px solid var(--border); background: var(--panel); border-radius: 11px; }
+.recall-label { color: var(--muted); font-size: var(--text-caption); font-weight: 650; }
+.recall-card h3 { margin: 8px 0 14px; font-size: 20px; line-height: 1.28; letter-spacing: -.02em; }
+.recall-answer { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.recall-controls { margin-top: 10px; }
+.recall-dots { display: flex; gap: 4px; }
+.recall-dots span { width: 7px; height: 7px; border-radius: 50%; background: #dfd2cb; }
+.recall-dots span[data-seen="true"] { background: #bd8a7e; }
+.recall-dots span[data-current="true"] { background: #763944; }

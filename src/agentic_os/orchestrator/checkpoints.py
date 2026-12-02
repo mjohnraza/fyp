@@ -14,7 +14,8 @@ class HumanCheckpointManager:
         founder_name: str,
         product_suite: ProductSuite,
         obstacle_chain: ObstacleChain,
-        budget_usd: float
+        budget_usd: float,
+        validation_cap: float,
     ) -> HumanCheckpointCopy:
         assumptions = [
             f"Assumes target buyers ({product_suite.target_niche}) experience severe friction around '{obstacle_chain.ordered_obstacles[0].label}'.",
@@ -29,8 +30,8 @@ class HumanCheckpointManager:
         )
 
         kelly_advice = (
-            f"Per Kelly-sizing principles [13]: With a total budget of ${budget_usd:.0f}, allocate no more than "
-            f"${min(50.0, budget_usd * 0.15):.0f} (or 10-15%) to this initial validation experiment. "
+            f"With a total budget of ${budget_usd:,.2f}, allocate no more than "
+            f"${validation_cap:,.2f} to this initial validation experiment. "
             f"Never bet enough capital on a single experiment to jeopardize your survival runway."
         )
 

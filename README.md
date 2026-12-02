@@ -31,6 +31,8 @@ Unlike conventional chatbot ideation tools that output unvalidated product claim
 
 This project uses modern Python packaging managed with [`uv`](https://github.com/astral-sh/uv).
 
+For the Next.js landing page and founder workspace, see the [frontend setup guide](frontend/README.md). Run the FastAPI backend alongside Next.js during local development.
+
 ### 1. Initialize Virtual Environment
 ```powershell
 # Navigate to the workspace

@@ -2,8 +2,8 @@ import logging
 from fastapi import FastAPI, HTTPException, Security
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
-from typing import List, Optional, Dict, Any
+from pydantic import BaseModel, Field, StringConstraints
+from typing import Annotated, List, Optional, Dict, Any
 from pathlib import Path
 import uvicorn
 
@@ -28,9 +28,9 @@ orchestrator = MasterOrchestrator()
 
 
 class PipelineRunRequest(BaseModel):
-    founder_name: str = Field("Ahmed", min_length=1, max_length=100)
-    bio: str = Field("Senior Python engineer with experience in FastAPI and automation", min_length=1)
-    skills_text: str = Field("python, fastapi, n8n, docker, postgresql, rag", min_length=1)
+    founder_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)] = "Ahmed"
+    bio: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = "Senior Python engineer with experience in FastAPI and automation"
+    skills_text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = "python, fastapi, n8n, docker, postgresql, rag"
     category: OutcomeCategory = OutcomeCategory.WORKFLOW_AUTOMATION
     available_hours: float = Field(15.0, ge=1.0, le=100.0)
     budget_usd: float = Field(500.0, ge=0.0)
@@ -163,7 +163,11 @@ if FRONTEND_DIR.exists():
 
 
 def start():
-    uvicorn.run("src.agentic_os.api.app:app", host="127.0.0.1", port=8000, reload=True)
+    env_file = Path(__file__).resolve().parents[3] / ".env"
+    uvicorn.run(
+        "src.agentic_os.api.app:app", host="127.0.0.1", port=8000, reload=True,
+        env_file=env_file if env_file.is_file() else None,
+    )
 
 
 if __name__ == "__main__":

@@ -79,6 +79,10 @@ def test_profiler_loopback():
         confirm_checkpoint=False
     )
     assert any("PROFILER_AGENT recovery" in entry for entry in res["run_log"])
+    assert res["status"] == "LOW_CONFIDENCE_ESCALATED"
+    assert res["profile"].context.available_hours_per_week == 4.0
+    assert res["profile"].constraints.financial_budget_usd == 20.0
+    assert res["profile"].constraints.time_horizon_months == 1
 
 
 def test_low_confidence_persists():
