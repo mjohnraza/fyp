@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Compass, Layers, Rocket, TrendingUp } from "lucide-react";
+import { ArrowLeft, Compass, HeartHandshake, Layers, Rocket, TrendingUp, Archive } from "lucide-react";
 
 const tracks = [
   {
@@ -35,6 +35,20 @@ export function ModuleTracks({ activePath }: { activePath: string }) {
           <Layers size={14} aria-hidden="true" />
           Modules
         </span>
+        <div className="backPillGroup" style={{ marginBottom: "8px" }}>
+          <Link href="/app" className="backPill">
+            <ArrowLeft size={14} aria-hidden="true" />
+            <span>Back to Workspace</span>
+          </Link>
+          <Link href="/vault" className="backPill">
+            <Archive size={14} aria-hidden="true" />
+            <span>Vault</span>
+          </Link>
+          <Link href="/customers" className="backPill">
+            <HeartHandshake size={14} aria-hidden="true" />
+            <span>Serve Your Customers</span>
+          </Link>
+        </div>
         <div className="learning-subfolders-grid">
           {tracks.map((track) => {
             const isActive = (track.match as readonly string[]).includes(activePath);

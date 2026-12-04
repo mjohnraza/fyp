@@ -2189,3 +2189,73 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Smooth UI hover-rise & text highlight polish */
+@media (prefers-reduced-motion: no-preference) {
+  .starterChip,
+  .chipButton,
+  .chipSelectWrap,
+  .topBarBtn,
+  .sidebarNavLink,
+  .recentItem,
+  .inlineArtifactCard,
+  .vaultBtn,
+  .modeSegment button,
+  .narrativeProse p,
+  .narrativeProse li,
+  .chatCallout,
+  .connectorItem {
+    transition:
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.2s ease,
+      background-color 0.2s ease,
+      color 0.18s ease;
+  }
+
+  .starterChip:hover,
+  .chipButton:hover:not(:disabled),
+  .chipSelectWrap:hover,
+  .topBarBtn:hover,
+  .sidebarNavLink:hover,
+  .inlineArtifactCard:hover,
+  .vaultBtn:hover,
+  .connectorItem:hover {
+    transform: translateY(-2px);
+    border-color: #cfa191;
+    background-color: #fff6f0;
+    color: #7c3222;
+    box-shadow: 0 8px 20px #7c384514;
+  }
+
+  .starterChip:hover strong,
+  .inlineArtifactCard:hover strong {
+    color: #9e3d28;
+  }
+
+  .modeSegment button:hover:not(:disabled) {
+    transform: translateY(-1px);
+    background-color: #fffaf7;
+    color: #8f3923;
+  }
+
+  .recentItem:hover {
+    transform: translateX(2px);
+    background-color: #f4eae3;
+  }
+
+  .narrativeProse p,
+  .narrativeProse li {
+    padding: 3px 6px;
+    margin-inline: -6px;
+    border-radius: 8px;
+  }
+
+  .narrativeProse p:hover,
+  .narrativeProse li:hover {
+    transform: translateY(-1.5px);
+    background-color: #faeee7;
+    color: #191514;
+    box-shadow: 0 4px 12px #7c38450f;
+  }
+}

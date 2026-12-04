@@ -305,3 +305,34 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Smooth hover-rise & warm highlight transitions */
+@media (prefers-reduced-motion: no-preference) {
+  .statPill,
+  .filterBtn,
+  .filterBtnActive,
+  .vaultCard,
+  .detailBlock {
+    transition:
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.2s ease,
+      background-color 0.2s ease,
+      color 0.18s ease;
+  }
+
+  .statPill:hover,
+  .filterBtn:hover,
+  .vaultCard:hover,
+  .detailBlock:hover {
+    transform: translateY(-2px);
+    border-color: #c89f90;
+    background-color: #fff9f5;
+    box-shadow: 0 8px 20px #7c384514;
+  }
+
+  .detailBlock:hover h3,
+  .vaultCard:hover h2 {
+    color: #9e3d28;
+  }
+}

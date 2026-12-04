@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Archive,
+  ArrowLeft,
   Check,
   Copy,
   Edit3,
@@ -41,6 +43,7 @@ const EMPTY_FORM = {
 };
 
 export default function CustomersView() {
+  const router = useRouter();
   const [customers, setCustomers] = useState<CustomerProfile[]>([]);
   const [selectedId, setSelectedId] = useState<string>();
   const [query, setQuery] = useState("");
@@ -146,6 +149,35 @@ export default function CustomersView() {
       <SiteHeader isLanding={false} />
 
       <main id="main" className={styles.shell}>
+        <div className="topBackBar">
+          <div className="backPillGroup">
+            <button
+              type="button"
+              className="backPill"
+              onClick={() => {
+                if (editingId) {
+                  setEditingId(null);
+                } else if (typeof window !== "undefined" && window.history.length > 1) {
+                  router.back();
+                } else {
+                  router.push("/app");
+                }
+              }}
+            >
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>{editingId ? "Back to List" : "Back"}</span>
+            </button>
+            <Link href="/app" className="backPill">
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>Back to Workspace</span>
+            </Link>
+            <Link href="/vault" className="backPill">
+              <Archive size={14} aria-hidden="true" />
+              <span>Vault</span>
+            </Link>
+          </div>
+        </div>
+
         <header className={styles.header}>
           <div>
             <span className={styles.kicker}>
@@ -189,7 +221,10 @@ export default function CustomersView() {
             <button
               type="button"
               className={statusFilter === "all" ? styles.filterBtnActive : styles.filterBtn}
-              onClick={() => setStatusFilter("all")}
+              onClick={() => {
+                setStatusFilter("all");
+                setEditingId(null);
+              }}
             >
               All ({customers.length})
             </button>
@@ -198,7 +233,10 @@ export default function CustomersView() {
                 key={st}
                 type="button"
                 className={statusFilter === st ? styles.filterBtnActive : styles.filterBtn}
-                onClick={() => setStatusFilter(st)}
+                onClick={() => {
+                  setStatusFilter(st);
+                  setEditingId(null);
+                }}
               >
                 {st}
               </button>

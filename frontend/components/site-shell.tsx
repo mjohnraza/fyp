@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { ChevronDown, ChevronRight, Compass, Menu, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, Compass, Menu, X } from "lucide-react";
 
 const productLinks = [
   { href: "#evidence", title: "Product preview", text: "Explore a buyer signal" },
@@ -42,6 +43,7 @@ function sectionHref(href: string, isLanding: boolean) {
 }
 
 export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: boolean; isLanding?: boolean }) {
+  const router = useRouter();
   const menuButton = useRef<HTMLButtonElement>(null);
   const groupButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -119,8 +121,34 @@ export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: bool
         <a className="nav-section-link" href={sectionHref("#workflow", isLanding)} onClick={close}>How it works</a>
       </div>
       <div className="nav-actions">
-        <a href={sectionHref("#evidence", isLanding)} className="button button-soft nav-preview" onClick={close}>View example</a>
-        <Link href="/app" className="button button-primary nav-cta" aria-label="Open workspace"><span><span className="nav-cta-verb">Open </span>workspace</span></Link>
+        {!isLanding ? (
+          <>
+            <button
+              type="button"
+              className="button button-outline"
+              onClick={() => {
+                if (typeof window !== "undefined" && window.history.length > 1) {
+                  router.back();
+                } else {
+                  router.push("/app");
+                }
+              }}
+            >
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>Back</span>
+            </button>
+            <Link href="/vault" className="button button-soft nav-preview" onClick={close}>Vault</Link>
+            <Link href="/customers" className="button button-soft nav-preview" onClick={close}>Serve Customers</Link>
+            <Link href="/app" className="button button-primary nav-cta" aria-label="Back to workspace" onClick={close}>
+              <span>Workspace</span>
+            </Link>
+          </>
+        ) : (
+          <>
+            <a href={sectionHref("#evidence", isLanding)} className="button button-soft nav-preview" onClick={close}>View example</a>
+            <Link href="/app" className="button button-primary nav-cta" aria-label="Open workspace"><span><span className="nav-cta-verb">Open </span>workspace</span></Link>
+          </>
+        )}
       </div>
     </nav>
   </header>;

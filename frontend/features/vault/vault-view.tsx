@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Archive,
+  ArrowLeft,
   ArrowRight,
   Check,
   Copy,
   Download,
   FileText,
+  HeartHandshake,
   Search,
   Sparkles,
   Trash2,
@@ -25,6 +28,7 @@ import {
 import styles from "./vault.module.css";
 
 export default function VaultView() {
+  const router = useRouter();
   const [items, setItems] = useState<VaultItem[]>([]);
   const [selectedId, setSelectedId] = useState<string>();
   const [query, setQuery] = useState("");
@@ -90,6 +94,33 @@ export default function VaultView() {
       <SiteHeader isLanding={false} />
 
       <main id="main" className={styles.vaultShell}>
+        <div className="topBackBar">
+          <div className="backPillGroup">
+            <button
+              type="button"
+              className="backPill"
+              onClick={() => {
+                if (typeof window !== "undefined" && window.history.length > 1) {
+                  router.back();
+                } else {
+                  router.push("/app");
+                }
+              }}
+            >
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>Back</span>
+            </button>
+            <Link href="/app" className="backPill">
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>Back to Workspace</span>
+            </Link>
+            <Link href="/customers" className="backPill">
+              <HeartHandshake size={14} aria-hidden="true" />
+              <span>Serve Your Customers</span>
+            </Link>
+          </div>
+        </div>
+
         <header className={styles.vaultHeader}>
           <div>
             <span className={styles.vaultKicker}>
