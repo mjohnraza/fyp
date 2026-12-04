@@ -14,6 +14,7 @@ from src.agentic_os.runtime.tool_registry import ToolRegistry
 from src.agentic_os.runtime.skill_agents import OpportunityCoordinatorAgent
 from src.agentic_os.auth import auth_router, get_current_user, PublicUser
 from src.agentic_os.harness import (
+    CustomerProfilePayload,
     HarnessReplyUpdateRequest,
     HarnessRunRequest,
     UnifiedHarnessRouter,
@@ -207,6 +208,42 @@ def list_harness_beacon(
         "entries": [e.model_dump() for e in entries],
         "insights": harness_router_engine.beacon.query_insights(user_id=current_user.user_id, limit=6),
     }
+
+
+@app.get("/api/v1/customers")
+def list_customers(
+    current_user: PublicUser = Security(get_current_user, scopes=["pipeline:run"]),
+):
+    return harness_router_engine.store.list_customer_profiles(user_id=current_user.user_id)
+
+
+@app.post("/api/v1/customers")
+def upsert_customer(
+    req: CustomerProfilePayload,
+    current_user: PublicUser = Security(get_current_user, scopes=["pipeline:run"]),
+):
+    import uuid
+
+    cid = req.customer_id or f"cust-{uuid.uuid4().hex[:10]}"
+    return harness_router_engine.store.upsert_customer_profile(
+        customer_id=cid,
+        user_id=current_user.user_id,
+        data=req.model_dump(),
+    )
+
+
+@app.delete("/api/v1/customers/{customer_id}")
+def remove_customer(
+    customer_id: str,
+    current_user: PublicUser = Security(get_current_user, scopes=["pipeline:run"]),
+):
+    deleted = harness_router_engine.store.delete_customer_profile(
+        customer_id=customer_id,
+        user_id=current_user.user_id,
+    )
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Customer profile not found.")
+    return {"deleted": True, "customer_id": customer_id}
 
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent.parent

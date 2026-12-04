@@ -18,6 +18,7 @@ import {
   Cpu,
   Download,
   FileText,
+  HeartHandshake,
   Home,
   Image as ImageIcon,
   Layers,
@@ -32,12 +33,14 @@ import {
   Sparkles,
   SquarePen,
   Trash2,
+  UserPlus,
   Wrench,
   X,
   XCircle,
 } from "lucide-react";
 import { type ChangeEvent, type FormEvent, type KeyboardEvent, Fragment, useEffect, useRef, useState } from "react";
 import { Brand } from "../../components/site-shell";
+import { fetchAllCustomers, syncCustomerToServer, type CustomerProfile } from "../customers/customers-store";
 import { loadVaultItems, upsertVaultItem, type VaultItem } from "../vault/vault-store";
 import ArtifactPanel, {
   currency,
@@ -346,6 +349,7 @@ export default function Workspace() {
   const [activeSessionId, setActiveSessionId] = useState<string>();
   const [selectedTurnId, setSelectedTurnId] = useState<string>();
   const [vaultItems, setVaultItems] = useState<VaultItem[]>([]);
+  const [customersList, setCustomersList] = useState<CustomerProfile[]>([]);
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [artifactOpen, setArtifactOpen] = useState(true);
@@ -384,6 +388,7 @@ export default function Workspace() {
     const local = loadStoredSessions();
     setSessions(local);
     setVaultItems(loadVaultItems());
+    void fetchAllCustomers().then((custs) => setCustomersList(custs));
 
     void api<
       {
@@ -820,6 +825,62 @@ export default function Workspace() {
       agentResult: aRes,
     });
     setVaultItems(nextVault);
+  }
+
+  async function saveTurnToCustomers(turn: ConversationTurn) {
+    const pRes = turn.pipelineResult;
+    const aRes = turn.agentResult;
+    const chain = (aRes?.collected_outputs?.extract_obstacle_chain as
+      | { ordered_obstacles?: Array<{ label?: string; description?: string; failure_mode?: string }> }
+      | undefined)?.ordered_obstacles;
+
+    const customerName =
+      pRes?.founder_decision_memo?.target_persona ??
+      pRes?.scorecard?.opportunity_name ??
+      `${readable(turn.payload.category)} Buyer`;
+
+    const painPoint =
+      pRes?.founder_decision_memo?.buyer_obstacle_relieved ??
+      chain?.[0]?.description ??
+      turn.userMessage ??
+      turn.payload.skills_text;
+
+    const symptoms = chain?.length
+      ? chain
+          .slice(0, 2)
+          .map((o) => `• ${o.label}: ${o.failure_mode ?? o.description ?? ""}`)
+          .join("\n")
+      : pRes?.value_diagnosis?.remediation_recommendation ??
+        "Manual workflows, delayed responses, and fragile ad-hoc tools causing customer churn.";
+
+    const rootCause =
+      pRes?.value_diagnosis
+        ? `${readable(pRes.value_diagnosis.bottleneck_dimension)} bottleneck — ${pRes.value_diagnosis.remediation_recommendation}`
+        : chain?.[0]?.label
+          ? `Root cause: ${chain[0].label} — ${chain[0].description ?? ""}`
+          : turn.llmReply?.slice(0, 320) ?? "Lacks repeatable automated system in buyer terms.";
+
+    const solutionOffer =
+      pRes?.product_suite
+        ? `${pRes.product_suite.core_offer.title} ($${pRes.product_suite.core_offer.price_point_usd}) + ${pRes.product_suite.backend_asset.title} ($${pRes.product_suite.backend_asset.price_point_usd}/mo)`
+        : (turn.llmReply ?? "").slice(0, 240);
+
+    const saved = await syncCustomerToServer({
+      customer_id: `cust-${turn.id}`,
+      customer_name: customerName,
+      company: readable(turn.payload.category),
+      role: pRes?.founder_decision_memo?.target_persona ?? "Target Buyer",
+      contact: "",
+      category: turn.payload.category,
+      pain_point: painPoint,
+      symptoms,
+      root_cause: rootCause,
+      solution_offer: solutionOffer,
+      status: pRes?.founder_decision_memo ? "Serving Asset" : "Diagnosing",
+      notes: turn.llmReply ?? "",
+      source_turn_id: turn.id,
+    });
+    setCustomersList((prev) => [saved, ...prev.filter((c) => c.customer_id !== saved.customer_id)]);
   }
 
   function upsertSessionTurn(
@@ -1573,39 +1634,66 @@ export default function Workspace() {
               </button>
 
               <div className={styles.modeSegment} role="group" aria-label="Execution harness">
-                <button
-                  type="button"
-                  aria-pressed={mode === "auto"}
-                  disabled={busy}
-                  title="Switch intent router: automatically picks Puter Chat, Pipeline, or MCP Agent"
-                  onClick={() => setMode("auto")}
-                >
-                  Auto
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={mode === "pipeline"}
-                  disabled={busy}
-                  onClick={() => setMode("pipeline")}
-                >
-                  Pipeline
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={mode === "agent"}
-                  disabled={busy}
-                  onClick={() => setMode("agent")}
-                >
-                  MCP Agent
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={mode === "chat"}
-                  disabled={busy}
-                  onClick={() => setMode("chat")}
-                >
-                  Chat
-                </button>
+                <div className={styles.hoverTipWrap}>
+                  <button
+                    type="button"
+                    aria-pressed={mode === "auto"}
+                    disabled={busy}
+                    title="Auto (Switch Router): Picks Puter Chat for greetings/Q&A, MCP Agent for @tools, or 13-Agent Pipeline for skills."
+                    onClick={() => setMode("auto")}
+                  >
+                    Auto
+                  </button>
+                  <div className={styles.hoverTip} role="tooltip">
+                    <strong>Auto (Switch Intent Router)</strong>
+                    Automatically picks Chat for greetings/questions, MCP Agent for @tools, or the 13-Agent Pipeline when you list skills.
+                  </div>
+                </div>
+                <div className={styles.hoverTipWrap}>
+                  <button
+                    type="button"
+                    aria-pressed={mode === "pipeline"}
+                    disabled={busy}
+                    title="Pipeline: Runs the 13-agent deterministic scorecard, dual evidence graph, Hormozi offers, and Founder Memo."
+                    onClick={() => setMode("pipeline")}
+                  >
+                    Pipeline
+                  </button>
+                  <div className={styles.hoverTip} role="tooltip">
+                    <strong>13-Agent Discovery Pipeline</strong>
+                    Triangulates evidence, builds dual obstacle-capability graphs, scores 10 dimensions, and builds a 3-tier offer.
+                  </div>
+                </div>
+                <div className={styles.hoverTipWrap}>
+                  <button
+                    type="button"
+                    aria-pressed={mode === "agent"}
+                    disabled={busy}
+                    title="MCP Agent: Runs @-loaded native & MCP tools step-by-step with Human-in-the-Loop gating."
+                    onClick={() => setMode("agent")}
+                  >
+                    MCP Agent
+                  </button>
+                  <div className={styles.hoverTip} role="tooltip">
+                    <strong>Live MCP ReAct Agent</strong>
+                    Runs @-loaded tools step-by-step (like @extract_obstacle_chain or @generate_image) with HITL Approve/Decline.
+                  </div>
+                </div>
+                <div className={styles.hoverTipWrap}>
+                  <button
+                    type="button"
+                    aria-pressed={mode === "chat"}
+                    disabled={busy}
+                    title="Chat: Talk directly with Puter.js LLM in buyer language using your session context & Beacon memory."
+                    onClick={() => setMode("chat")}
+                  >
+                    Chat
+                  </button>
+                  <div className={styles.hoverTip} role="tooltip">
+                    <strong>Conversational Puter.js Chat</strong>
+                    Back-and-forth co-founder dialogue in plain buyer language grounded in your session artifacts and Beacon memory.
+                  </div>
+                </div>
               </div>
 
               <label
@@ -1645,15 +1733,25 @@ export default function Workspace() {
                 </select>
               </label>
 
-              <button
-                type="button"
-                className={`${styles.chipButton} ${includeRootCause ? styles.chipButtonActive : ""}`}
-                onClick={() => setIncludeRootCause((v) => !v)}
-                disabled={busy}
-                title="Optionally include Buyer Symptoms and Root Cause of the Problem breakdown in replies"
-              >
-                <span>{includeRootCause ? "🩺 Symptoms & Root Cause: On" : "🩺 Symptoms & Root Cause: Off"}</span>
-              </button>
+              <div className={styles.hoverTipWrap}>
+                <button
+                  type="button"
+                  className={`${styles.chipButton} ${includeRootCause ? styles.chipButtonActive : ""}`}
+                  onClick={() => setIncludeRootCause((v) => !v)}
+                  disabled={busy}
+                  title="Optional: 🔍❓ Find Root & Symptoms of the problem in buyer language"
+                >
+                  <span>
+                    {includeRootCause
+                      ? "🔍❓ Find Root & Symptoms: On"
+                      : "🔍❓ Find Root & Symptoms: Off"}
+                  </span>
+                </button>
+                <div className={styles.hoverTip} role="tooltip">
+                  <strong>🔍❓ Find Root &amp; Symptoms</strong>
+                  When On, responses diagnose buyer symptoms and the underlying root cause in everyday buyer language.
+                </div>
+              </div>
 
               {mode === "agent" && (
                 <button
@@ -1735,6 +1833,11 @@ export default function Workspace() {
             <Archive size={15} aria-hidden="true" />
             <span>Vault</span>
             {vaultItems.length > 0 && <span className={styles.sidebarBadge}>{vaultItems.length}</span>}
+          </Link>
+          <Link href="/customers" className={styles.sidebarNavLink}>
+            <HeartHandshake size={15} aria-hidden="true" />
+            <span>Serve Your Customers</span>
+            {customersList.length > 0 && <span className={styles.sidebarBadge}>{customersList.length}</span>}
           </Link>
           <Link href="/learning" className={styles.sidebarNavLink}>
             <BookOpen size={15} aria-hidden="true" />
@@ -1854,6 +1957,10 @@ export default function Workspace() {
               <Link href="/vault" className={styles.topBarBtn}>
                 <Archive size={14} aria-hidden="true" />
                 <span>Vault{vaultItems.length > 0 ? ` (${vaultItems.length})` : ""}</span>
+              </Link>
+              <Link href="/customers" className={styles.topBarBtn} title="Store customer profiles, pain points, symptoms & root causes">
+                <HeartHandshake size={14} aria-hidden="true" />
+                <span>Serve Your Customers{customersList.length > 0 ? ` (${customersList.length})` : ""}</span>
               </Link>
               <button
                 type="button"
@@ -2476,33 +2583,49 @@ export default function Workspace() {
                               </div>
                             )}
 
-                            {/* Save Response to Vault Actions */}
-                            {(pRes || aRes || turn.llmReply) && (
-                              <div className={styles.turnActionsRow}>
-                                <button
-                                  type="button"
-                                  className={isSaved ? styles.vaultBtnSaved : styles.vaultBtn}
-                                  onClick={() => saveTurnToVault(turn)}
-                                >
-                                  {isSaved ? (
-                                    <>
-                                      <BookmarkCheck size={14} aria-hidden="true" />
-                                      <span>Saved to Vault</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <BookmarkPlus size={14} aria-hidden="true" />
-                                      <span>Save to Vault</span>
-                                    </>
+                            {/* Save Response to Vault & Serve Customer Actions */}
+                            {(pRes || aRes || turn.llmReply) && (() => {
+                              const isCustomerSaved = customersList.some((c) => c.source_turn_id === turn.id);
+                              return (
+                                <div className={styles.turnActionsRow}>
+                                  <button
+                                    type="button"
+                                    className={isSaved ? styles.vaultBtnSaved : styles.vaultBtn}
+                                    onClick={() => saveTurnToVault(turn)}
+                                  >
+                                    {isSaved ? (
+                                      <>
+                                        <BookmarkCheck size={14} aria-hidden="true" />
+                                        <span>Saved to Vault</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <BookmarkPlus size={14} aria-hidden="true" />
+                                        <span>Save to Vault</span>
+                                      </>
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={isCustomerSaved ? styles.vaultBtnSaved : styles.vaultBtn}
+                                    onClick={() => void saveTurnToCustomers(turn)}
+                                  >
+                                    <UserPlus size={14} aria-hidden="true" />
+                                    <span>{isCustomerSaved ? "Saved to Customers" : "Serve Customer"}</span>
+                                  </button>
+                                  {isSaved && (
+                                    <Link href="/vault" className={styles.vaultInlineLink}>
+                                      Open Vault →
+                                    </Link>
                                   )}
-                                </button>
-                                {isSaved && (
-                                  <Link href="/vault" className={styles.vaultInlineLink}>
-                                    Open Vault →
-                                  </Link>
-                                )}
-                              </div>
-                            )}
+                                  {isCustomerSaved && (
+                                    <Link href="/customers" className={styles.vaultInlineLink}>
+                                      Open Customers →
+                                    </Link>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </div>
                         </div>
                       </div>

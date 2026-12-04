@@ -5,6 +5,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return origin
     ? [
         "/",
+        "/app",
+        "/vault",
+        "/customers",
         "/learning",
         "/learning/tracing-business-problems",
         "/learning/path-to-millionaire",

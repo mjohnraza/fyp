@@ -19,6 +19,7 @@ const resourceLinks = [
   { href: "/learning/path-to-millionaire", title: "Path to Millionaire", text: "$1M compounding assets" },
   { href: "/learning/path-to-billionaire", title: "Path to Billionaire", text: "Power-law & platforms" },
   { href: "/vault", title: "Opportunity Vault", text: "Saved chats, memos & notes" },
+  { href: "/customers", title: "Serve Your Customers", text: "Pain points, symptoms & root causes" },
   { href: "/learning#recall", title: "Flashcards & timer", text: "Practice active recall" },
 ];
 

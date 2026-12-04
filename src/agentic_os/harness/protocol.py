@@ -87,3 +87,26 @@ class HarnessRunResponse(BaseModel):
     beacon_context: List[str] = Field(default_factory=list)
     pipeline_result: Optional[Dict[str, Any]] = None
     agent_result: Optional[Dict[str, Any]] = None
+
+
+class CustomerProfilePayload(BaseModel):
+    customer_id: Optional[str] = None
+    customer_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    company: str = ""
+    role: str = ""
+    contact: str = ""
+    category: str = "WORKFLOW_AUTOMATION"
+    pain_point: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    symptoms: str = ""
+    root_cause: str = ""
+    solution_offer: str = ""
+    status: Literal["Discovery", "Diagnosing", "Serving Asset", "Retained"] = "Discovery"
+    notes: str = ""
+    source_turn_id: Optional[str] = None
+
+
+class CustomerProfileRecord(CustomerProfilePayload):
+    customer_id: str
+    user_id: str
+    created_at: str
+    updated_at: str

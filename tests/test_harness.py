@@ -140,3 +140,32 @@ def test_harness_api_endpoints_end_to_end():
     r_beacon = client.get("/api/v1/harness/beacon", headers=headers)
     assert r_beacon.status_code == 200
     assert len(r_beacon.json()["entries"]) >= 1
+
+    # Serve Your Customers CRM CRUD endpoints
+    r_cust_post = client.post(
+        "/api/v1/customers",
+        json={
+            "customer_id": "cust-test-1",
+            "customer_name": "Sara Ali",
+            "company": "FinSync Ops",
+            "role": "Head of Operations",
+            "contact": "sara@finsync.io",
+            "category": "WORKFLOW_AUTOMATION",
+            "pain_point": "Losing enterprise leads when Zapier sync silently fails overnight.",
+            "symptoms": "10+ hrs/week manual CSV reconciliation and delayed replies.",
+            "root_cause": "Lack of idempotent retry queue and schema validation alerts.",
+            "solution_offer": "Done-For-You Self-Healing Workflow Engine ($1,497 + $399/mo).",
+            "status": "Diagnosing",
+        },
+        headers=headers,
+    )
+    assert r_cust_post.status_code == 200
+    assert r_cust_post.json()["customer_name"] == "Sara Ali"
+
+    r_cust_list = client.get("/api/v1/customers", headers=headers)
+    assert r_cust_list.status_code == 200
+    assert any(c["customer_id"] == "cust-test-1" for c in r_cust_list.json())
+
+    r_cust_del = client.delete("/api/v1/customers/cust-test-1", headers=headers)
+    assert r_cust_del.status_code == 200
+    assert r_cust_del.json()["deleted"] is True

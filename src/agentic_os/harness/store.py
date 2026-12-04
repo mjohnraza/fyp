@@ -55,6 +55,26 @@ class HarnessStore:
                     updated_at TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_harness_turns_session ON harness_turns(session_id, created_at ASC);
+
+                CREATE TABLE IF NOT EXISTS customer_profiles (
+                    customer_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    customer_name TEXT NOT NULL,
+                    company TEXT NOT NULL DEFAULT '',
+                    role TEXT NOT NULL DEFAULT '',
+                    contact TEXT NOT NULL DEFAULT '',
+                    category TEXT NOT NULL DEFAULT 'WORKFLOW_AUTOMATION',
+                    pain_point TEXT NOT NULL,
+                    symptoms TEXT NOT NULL DEFAULT '',
+                    root_cause TEXT NOT NULL DEFAULT '',
+                    solution_offer TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'Discovery',
+                    notes TEXT NOT NULL DEFAULT '',
+                    source_turn_id TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_customer_profiles_user ON customer_profiles(user_id, updated_at DESC);
                 """
             )
 
@@ -240,5 +260,86 @@ class HarnessStore:
             cur = db.execute(
                 "DELETE FROM harness_sessions WHERE session_id = ? AND user_id = ?",
                 (session_id, user_id),
+            )
+            return cur.rowcount > 0
+
+    def upsert_customer_profile(self, customer_id: str, user_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
+        now = datetime.now(timezone.utc).isoformat()
+        with self.connect() as db:
+            existing = db.execute(
+                "SELECT created_at FROM customer_profiles WHERE customer_id = ? AND user_id = ?",
+                (customer_id, user_id),
+            ).fetchone()
+            created_at = existing["created_at"] if existing else now
+            if existing:
+                db.execute(
+                    """UPDATE customer_profiles
+                       SET customer_name = ?, company = ?, role = ?, contact = ?, category = ?,
+                           pain_point = ?, symptoms = ?, root_cause = ?, solution_offer = ?,
+                           status = ?, notes = ?, source_turn_id = ?, updated_at = ?
+                       WHERE customer_id = ? AND user_id = ?""",
+                    (
+                        data["customer_name"],
+                        data.get("company", ""),
+                        data.get("role", ""),
+                        data.get("contact", ""),
+                        data.get("category", "WORKFLOW_AUTOMATION"),
+                        data["pain_point"],
+                        data.get("symptoms", ""),
+                        data.get("root_cause", ""),
+                        data.get("solution_offer", ""),
+                        data.get("status", "Discovery"),
+                        data.get("notes", ""),
+                        data.get("source_turn_id"),
+                        now,
+                        customer_id,
+                        user_id,
+                    ),
+                )
+            else:
+                db.execute(
+                    """INSERT INTO customer_profiles
+                       (customer_id, user_id, customer_name, company, role, contact, category,
+                        pain_point, symptoms, root_cause, solution_offer, status, notes,
+                        source_turn_id, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        customer_id,
+                        user_id,
+                        data["customer_name"],
+                        data.get("company", ""),
+                        data.get("role", ""),
+                        data.get("contact", ""),
+                        data.get("category", "WORKFLOW_AUTOMATION"),
+                        data["pain_point"],
+                        data.get("symptoms", ""),
+                        data.get("root_cause", ""),
+                        data.get("solution_offer", ""),
+                        data.get("status", "Discovery"),
+                        data.get("notes", ""),
+                        data.get("source_turn_id"),
+                        created_at,
+                        now,
+                    ),
+                )
+            row = db.execute(
+                "SELECT * FROM customer_profiles WHERE customer_id = ? AND user_id = ?",
+                (customer_id, user_id),
+            ).fetchone()
+            return dict(row)
+
+    def list_customer_profiles(self, user_id: str) -> List[Dict[str, Any]]:
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT * FROM customer_profiles WHERE user_id = ? ORDER BY updated_at DESC",
+                (user_id,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def delete_customer_profile(self, customer_id: str, user_id: str) -> bool:
+        with self.connect() as db:
+            cur = db.execute(
+                "DELETE FROM customer_profiles WHERE customer_id = ? AND user_id = ?",
+                (customer_id, user_id),
             )
             return cur.rowcount > 0
