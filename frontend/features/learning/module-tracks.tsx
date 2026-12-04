@@ -1,0 +1,62 @@
+"use client";
+
+import Link from "next/link";
+import { Compass, Layers, Rocket, TrendingUp } from "lucide-react";
+
+const tracks = [
+  {
+    href: "/learning/tracing-business-problems",
+    match: ["/learning", "/learning/tracing-business-problems"],
+    label: "Tracing Business Problems to Fundamental Human Needs",
+    tag: "Track 01 · Core Foundation",
+    icon: "compass",
+  },
+  {
+    href: "/learning/path-to-millionaire",
+    match: ["/learning/path-to-millionaire"],
+    label: "Path to Millionaire",
+    tag: "Track 02 · $1M Compounding Assets",
+    icon: "trending",
+  },
+  {
+    href: "/learning/path-to-billionaire",
+    match: ["/learning/path-to-billionaire"],
+    label: "Path to Billionaire",
+    tag: "Track 03 · Power-Law & Platforms",
+    icon: "rocket",
+  },
+] as const;
+
+export function ModuleTracks({ activePath }: { activePath: string }) {
+  return (
+    <nav className="learning-subfolders" aria-label="Learning module tracks">
+      <div className="shell learning-subfolders-inner">
+        <span className="learning-subfolders-label">
+          <Layers size={14} aria-hidden="true" />
+          Modules
+        </span>
+        <div className="learning-subfolders-grid">
+          {tracks.map((track) => {
+            const isActive = (track.match as readonly string[]).includes(activePath);
+            return (
+              <Link
+                key={track.href}
+                href={track.href}
+                aria-current={isActive ? "page" : undefined}
+                className={`learning-subfolder-card ${isActive ? "is-active" : ""}`}
+              >
+                <span className="learning-subfolder-tag">
+                  {track.icon === "compass" && <Compass size={13} aria-hidden="true" />}
+                  {track.icon === "trending" && <TrendingUp size={13} aria-hidden="true" />}
+                  {track.icon === "rocket" && <Rocket size={13} aria-hidden="true" />}
+                  {track.tag}
+                </span>
+                <strong>{track.label}</strong>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+    </nav>
+  );
+}

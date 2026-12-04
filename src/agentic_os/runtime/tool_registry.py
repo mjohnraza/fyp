@@ -11,6 +11,7 @@ from src.agentic_os.extraction.obstacle_chain import BuyerObstacleChainExtractor
 from src.agentic_os.graph.dual_graph import DualGraphTranslationLayer
 from src.agentic_os.agents.offer_diagnosis import OfferDiagnosisAgent
 from src.agentic_os.agents.product_suite import ProductSuiteGenerationAgent
+from src.agentic_os.agents.image_generator import OfferVisualGeneratorAgent
 from src.agentic_os.orchestrator.confidence import ConfidenceEvaluator
 
 
@@ -19,6 +20,8 @@ class RegisteredTool(BaseModel):
     description: str
     input_schema: Dict[str, Any]
     source: str = "native"  # "native" or "mcp:<server_name>"
+    requires_human_in_the_loop: bool = False
+    hitl_reason: Optional[str] = None
 
 
 class ToolRegistry:
@@ -39,13 +42,17 @@ class ToolRegistry:
         description: str,
         input_schema: Dict[str, Any],
         handler: Callable[[Dict[str, Any]], Any],
-        source: str = "native"
+        source: str = "native",
+        requires_human_in_the_loop: bool = False,
+        hitl_reason: Optional[str] = None,
     ) -> None:
         self._tools[name] = RegisteredTool(
             name=name,
             description=description,
             input_schema=input_schema,
-            source=source
+            source=source,
+            requires_human_in_the_loop=requires_human_in_the_loop,
+            hitl_reason=hitl_reason,
         )
         self._handlers[name] = handler
 
@@ -53,6 +60,10 @@ class ToolRegistry:
         """Discovers tools from a live MCP server over stdio and registers them."""
         self._mcp_client = MCPStdioClient(server_name=server_name)
         mcp_tools = self._mcp_client.list_tools()
+        hitl_mcp_tools = {
+            "generate_founder_decision_memo": "High-commitment action: requires explicit founder checkpoint approval (confirm_checkpoint=True) & Kelly-sizing sign-off before unlocking memo.",
+            "generate_image": "Visual asset generation uses Small Hugging Face models (SmolLM-135M + BK-SDM-Tiny / HF Inference) grounded in offer & skills and requires founder approval.",
+        }
         count = 0
         for t in mcp_tools:
             t_name = t["name"]
@@ -61,7 +72,9 @@ class ToolRegistry:
                 description=t.get("description", ""),
                 input_schema=t.get("inputSchema", {"type": "object", "properties": {}}),
                 handler=lambda args, _n=t_name: self._mcp_client.call_tool(_n, args),
-                source=f"mcp:{server_name}"
+                source=f"mcp:{server_name}",
+                requires_human_in_the_loop=t_name in hitl_mcp_tools,
+                hitl_reason=hitl_mcp_tools.get(t_name),
             )
             count += 1
         return count
@@ -75,6 +88,7 @@ class ToolRegistry:
         dual_graph = DualGraphTranslationLayer()
         offer_agent = OfferDiagnosisAgent()
         suite_agent = ProductSuiteGenerationAgent()
+        visual_agent = OfferVisualGeneratorAgent()
 
         self.register_tool(
             name="ingest_profile",
@@ -192,7 +206,34 @@ class ToolRegistry:
                 },
                 "required": ["category"]
             },
-            handler=lambda args: self._run_product_suite(args, profiler, decomp, retriever, extractor, suite_agent)
+            handler=lambda args: self._run_product_suite(args, profiler, decomp, retriever, extractor, suite_agent),
+            requires_human_in_the_loop=True,
+            hitl_reason="Offer pricing, scope, and deliverables require founder checkpoint verification before market launch.",
+        )
+
+        self.register_tool(
+            name="generate_image",
+            description="Generate a product/offer visual concept image using small Hugging Face models (SmolLM-135M + tiny diffusion / renderer) based on the diagnosed offer & founder skills.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "founder_name": {"type": "string"},
+                    "bio": {"type": "string"},
+                    "skills_text": {"type": "string"},
+                    "category": {"type": "string"},
+                    "prompt_override": {"type": "string"}
+                },
+                "required": ["category", "skills_text"]
+            },
+            handler=lambda args: visual_agent.generate(
+                founder_name=args.get("founder_name", "Founder"),
+                bio=args.get("bio", "Software Engineer"),
+                skills_text=args.get("skills_text", "python, fastapi, n8n"),
+                category=args.get("category", "WORKFLOW_AUTOMATION"),
+                prompt_override=args.get("prompt_override"),
+            ).model_dump(),
+            requires_human_in_the_loop=True,
+            hitl_reason="Generating visual concept assets uses small Hugging Face models based on your offer & skills and requires founder approval before processing.",
         )
 
     def _run_dual_graph(self, args, profiler, decomp, retriever, extractor, dual_graph):

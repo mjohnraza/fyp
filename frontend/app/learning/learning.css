@@ -104,8 +104,76 @@
 .lesson-market ul { padding-left: 17px; list-style: disc; }
 .lesson-section blockquote { margin-top: 15px; padding: 15px; border-left: 3px solid #b66f65; background: #fbede6; border-radius: 0 9px 9px 0; }
 .lesson-note { font-size: var(--text-control); }
+
+.learning-subfolders {
+  border-bottom: 1px solid var(--border);
+  background: #f5efeb;
+  padding-block: 12px;
+}
+
+.learning-subfolders-inner {
+  display: grid;
+  gap: 8px;
+}
+
+.learning-subfolders-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 720;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.learning-subfolders-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.learning-subfolder-card {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #e4d8d1;
+  background: #fffdfb;
+  text-decoration: none;
+  color: var(--text);
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.learning-subfolder-card:hover {
+  border-color: #c8ada1;
+  background: #ffffff;
+}
+
+.learning-subfolder-card.is-active {
+  border-color: #86404c;
+  background: #fdf2ec;
+  box-shadow: 0 2px 8px #5c282e12;
+}
+
+.learning-subfolder-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--focus);
+}
+
+.learning-subfolder-card strong {
+  font-size: 0.87rem;
+  font-weight: 680;
+  line-height: 1.3;
+}
+
 @media (max-width: 900px) {
-  .lesson-markets { grid-template-columns: 1fr; }
+  .lesson-markets,
+  .learning-subfolders-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 740px) {
   .learning-hero-grid, .lesson-practice { grid-template-columns: 1fr; }

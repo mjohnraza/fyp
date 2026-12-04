@@ -1,41 +1,316 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, ClipboardList, Compass, FileText, LoaderCircle, LogOut, Search, Workflow } from "lucide-react";
-import AnalysisResults, { currency, readable, type AnalysisResult } from "./analysis-results";
-import styles from "./workspace.module.css";
-import { type FormEvent, useEffect, useState } from "react";
+import {
+  AlertCircle,
+  Archive,
+  ArrowUp,
+  ArrowUpRight,
+  AtSign,
+  BookOpen,
+  BookmarkCheck,
+  BookmarkPlus,
+  Bot,
+  Check,
+  ChevronDown,
+  ClipboardList,
+  Compass,
+  Cpu,
+  Download,
+  FileText,
+  Home,
+  Image as ImageIcon,
+  Layers,
+  LoaderCircle,
+  LogOut,
+  MessageSquare,
+  PanelLeft,
+  PanelLeftClose,
+  PanelRight,
+  ShieldAlert,
+  SlidersHorizontal,
+  Sparkles,
+  SquarePen,
+  Trash2,
+  Wrench,
+  X,
+  XCircle,
+} from "lucide-react";
+import { type ChangeEvent, type FormEvent, type KeyboardEvent, Fragment, useEffect, useRef, useState } from "react";
 import { Brand } from "../../components/site-shell";
+import { loadVaultItems, upsertVaultItem, type VaultItem } from "../vault/vault-store";
+import ArtifactPanel, {
+  currency,
+  readable,
+  statusLabels,
+  type AgentArtifactTab,
+  type AgentExecutionResult,
+  type AnalysisResult,
+  type ArtifactTab,
+  type SkillSummary,
+  type ToolSummary,
+} from "./analysis-results";
+import {
+  DEFAULT_PUTER_MODELS,
+  PuterAuthError,
+  buildDeterministicFallbackReply,
+  discoverLivePuterModels,
+  ensurePuterLoaded,
+  generateConversationalReply,
+  signInToPuter,
+} from "./puter-llm";
 import SignIn from "./sign-in";
+import styles from "./workspace.module.css";
 
 type User = { full_name: string; scopes: string[] };
 type AuthOptions = { google: boolean; sandbox: boolean };
+type RunMode = "auto" | "pipeline" | "agent" | "chat";
+
+type HarnessRoutingInfo = {
+  intent: string;
+  selected_harness: string;
+  confidence: number;
+  reason: string;
+  detected_skills?: string[];
+};
+
+type HarnessRunApiResponse = {
+  task_id: string;
+  session_id: string;
+  turn_id: string;
+  status: "AWAITING_HITL" | "DECLINED" | "COMPLETED" | "CHAT_HANDOFF" | "FAILED";
+  selected_harness: "puter_chat" | "mcp_react_agent" | "opportunity_pipeline";
+  routing: HarnessRoutingInfo;
+  requires_client_llm: boolean;
+  hitl_pending_tools: { name: string; source: string; reason: string }[];
+  events: { stage: string; status: string; detail: string; harness: string; latency_ms: number }[];
+  assistant_preamble: string;
+  beacon_context: string[];
+  pipeline_result?: AnalysisResult | null;
+  agent_result?: AgentExecutionResult | null;
+};
+
+type BeaconLogEntry = {
+  timestamp: string;
+  session_id: string;
+  turn_id: string;
+  harness: string;
+  intent: string;
+  category: string;
+  tools_invoked: string[];
+  hitl_decision?: string | null;
+  outcome_status: string;
+  latency_ms: number;
+  distilled_pattern: string;
+};
+
+type Payload = {
+  founder_name: string;
+  bio: string;
+  skills_text: string;
+  category: string;
+  available_hours: number;
+  budget_usd: number;
+  time_horizon_months: number;
+};
+
+type ConversationTurn = {
+  id: string;
+  mode: RunMode;
+  useLlm: boolean;
+  selectedTools: string[];
+  checkpointApproved?: boolean;
+  hitlState?: "pending" | "approved" | "declined";
+  hitlDeclineNote?: string;
+  userMessage?: string;
+  llmReply?: string;
+  llmModel?: string;
+  llmError?: string;
+  llmAuthRequired?: boolean;
+  routing?: HarnessRoutingInfo;
+  beaconContext?: string[];
+  assistantPreamble?: string;
+  payload: Payload;
+  pipelineResult?: AnalysisResult;
+  agentResult?: AgentExecutionResult;
+};
+
+type GeneratedImageOutput = {
+  image_data_url?: string;
+  prompt_used?: string;
+  prompt_author_model?: string;
+  image_model?: string;
+  generator_backend?: string;
+  offer_title?: string;
+  offer_tagline?: string;
+};
+
+function getGeneratedImageOutput(aRes?: AgentExecutionResult): GeneratedImageOutput | undefined {
+  const raw = aRes?.collected_outputs?.generate_image;
+  if (!raw || typeof raw !== "object") return undefined;
+  const img = raw as GeneratedImageOutput;
+  return typeof img.image_data_url === "string" && img.image_data_url.startsWith("data:image/") ? img : undefined;
+}
+
+type SessionRecord = {
+  id: string;
+  title: string;
+  updatedAt: string;
+  turns: ConversationTurn[];
+};
+
 const workspaceHeaders = { "X-Workspace-Request": "1" };
+const STORAGE_KEY = "agentic_os_claude_sessions_v1";
+
+const initialPayload: Payload = {
+  founder_name: "",
+  bio: "",
+  skills_text: "",
+  category: "WORKFLOW_AUTOMATION",
+  available_hours: 15,
+  budget_usd: 500,
+  time_horizon_months: 6,
+};
+
+const starterPresets: {
+  label: string;
+  summary: string;
+  category: string;
+  bio: string;
+  skills_text: string;
+}[] = [
+  {
+    label: "Workflow automation",
+    summary: "Python, FastAPI, n8n, Docker",
+    category: "WORKFLOW_AUTOMATION",
+    bio: "Senior backend engineer experienced in internal APIs and B2B workflow automation",
+    skills_text: "python, fastapi, n8n, docker, postgresql, webhooks",
+  },
+  {
+    label: "Data & ETL pipelines",
+    summary: "SQL, dbt, Python, Airflow",
+    category: "DATA_ETL_ANALYTICS",
+    bio: "Analytics engineer who has built multi-source warehouse syncs for SaaS teams",
+    skills_text: "python, sql, dbt, airflow, pandas, snowflake",
+  },
+  {
+    label: "Compliance & security",
+    summary: "SOC2, IAM, Terraform, AWS",
+    category: "COMPLIANCE_SECURITY",
+    bio: "Cloud security specialist automating audit trails and access reviews",
+    skills_text: "aws, terraform, iam, soc2, python, compliance automation",
+  },
+  {
+    label: "Developer tooling",
+    summary: "TypeScript CLI, SDKs, CI/CD",
+    category: "DEVELOPER_TOOLING",
+    bio: "Staff developer experience engineer building CLIs and automated test harnesses",
+    skills_text: "typescript, node, cli, sdk, github actions, docker",
+  },
+];
 
 class ApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
   }
 }
-type Payload = { founder_name: string; bio: string; skills_text: string; category: string; available_hours: number; budget_usd: number; time_horizon_months: number };
-const initial: Payload = { founder_name: "", bio: "", skills_text: "", category: "WORKFLOW_AUTOMATION", available_hours: 15, budget_usd: 500, time_horizon_months: 6 };
-const constraints = [
-  ["available_hours", "Hours per week", 1, 100, "any"],
-  ["budget_usd", "Budget (USD)", 0, undefined, "any"],
-  ["time_horizon_months", "Time horizon (months)", 1, 60, 1],
-] as const;
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/v1/${url}`, init);
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = body?.detail;
-    throw new ApiError(typeof detail === "string" ? detail : Array.isArray(detail) ? detail.map((item) => item.msg).join(" · ") : `FastAPI returned HTTP ${response.status}.`, response.status);
+    throw new ApiError(
+      typeof detail === "string"
+        ? detail
+        : Array.isArray(detail)
+          ? detail.map((item) => item.msg).join(" · ")
+          : `FastAPI returned HTTP ${response.status}.`,
+      response.status
+    );
   }
   if (body === null && response.status !== 204) {
     throw new ApiError("The server returned an unexpected response. Try again.", response.status);
   }
   return body as T;
+}
+
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+function loadStoredSessions(): SessionRecord[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveStoredSessions(sessions: SessionRecord[]) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions.slice(0, 20)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function renderInlineFormatting(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={idx}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return <code key={idx}>{part.slice(1, -1)}</code>;
+    }
+    return <Fragment key={idx}>{part}</Fragment>;
+  });
+}
+
+function FormattedProse({ text }: { text: string }) {
+  const blocks = text.trim().split(/\n{2,}/);
+  return (
+    <div className={styles.narrativeProse}>
+      {blocks.map((block, bIdx) => {
+        const lines = block
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean);
+        const allBullets = lines.length > 0 && lines.every((line) => /^[-*•]\s+/.test(line));
+        if (allBullets) {
+          return (
+            <ul key={bIdx}>
+              {lines.map((line, lIdx) => (
+                <li key={lIdx}>{renderInlineFormatting(line.replace(/^[-*•]\s+/, ""))}</li>
+              ))}
+            </ul>
+          );
+        }
+        return (
+          <p key={bIdx} style={{ whiteSpace: "pre-wrap" }}>
+            {renderInlineFormatting(block)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+function detectMentionToken(text: string, caret: number): { query: string; start: number; end: number } | null {
+  const before = text.slice(0, caret);
+  const match = before.match(/(?:^|\s)@([a-zA-Z0-9_-]*)$/);
+  if (!match) return null;
+  const query = match[1] ?? "";
+  const atIndex = before.lastIndexOf("@");
+  if (atIndex < 0) return null;
+  return { query, start: atIndex, end: caret };
 }
 
 export default function Workspace() {
@@ -46,43 +321,187 @@ export default function Workspace() {
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
   const [pipelineError, setPipelineError] = useState("");
+
   const [categories, setCategories] = useState<string[]>([]);
   const [categoryError, setCategoryError] = useState("");
   const [categoryAttempt, setCategoryAttempt] = useState(0);
-  const [profile, setProfile] = useState(initial);
-  const [submitted, setSubmitted] = useState<Payload>();
-  const [result, setResult] = useState<AnalysisResult>();
-  const [view, setView] = useState<"setup" | "results">("setup");
-  const [running, setRunning] = useState<"analysis" | "memo">();
+
+  const [profile, setProfile] = useState<Payload>(initialPayload);
+  const [mode, setMode] = useState<RunMode>("auto");
+  const [useLlm, setUseLlm] = useState(false);
+  const [puterEnabled, setPuterEnabled] = useState(true);
+  const [puterModel, setPuterModel] = useState("auto");
+  const [puterModelsList, setPuterModelsList] = useState<{ id: string; label: string }[]>(DEFAULT_PUTER_MODELS);
+  const [includeRootCause, setIncludeRootCause] = useState(true);
+  const [puterReady, setPuterReady] = useState(false);
+  const [puterNeedsAuth, setPuterNeedsAuth] = useState(false);
+  const [beaconOpen, setBeaconOpen] = useState(false);
+  const [beaconEntries, setBeaconEntries] = useState<BeaconLogEntry[]>([]);
+  const [beaconInsights, setBeaconInsights] = useState<string[]>([]);
+  const [beaconBusy, setBeaconBusy] = useState(false);
+  const [selectedTools, setSelectedTools] = useState<string[]>([]);
+  const [running, setRunning] = useState<"analysis" | "memo" | "agent" | "llm">();
+
+  const [sessions, setSessions] = useState<SessionRecord[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string>();
+  const [selectedTurnId, setSelectedTurnId] = useState<string>();
+  const [vaultItems, setVaultItems] = useState<VaultItem[]>([]);
+
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [artifactOpen, setArtifactOpen] = useState(true);
+  const [artifactTab, setArtifactTab] = useState<ArtifactTab>("overview");
+  const [agentArtifactTab, setAgentArtifactTab] = useState<AgentArtifactTab>("outputs");
+
+  const [constraintsOpen, setConstraintsOpen] = useState(false);
+  const [connectorsOpen, setConnectorsOpen] = useState(false);
+  const [skillsList, setSkillsList] = useState<SkillSummary[]>([]);
+  const [toolsList, setToolsList] = useState<ToolSummary[]>([]);
+  const [connectorsBusy, setConnectorsBusy] = useState(false);
+  const [mcpAttached, setMcpAttached] = useState(false);
+
+  // @ Mention Tool Picker state
+  const [mentionOpen, setMentionOpen] = useState(false);
+  const [mentionQuery, setMentionQuery] = useState("");
+  const [mentionRange, setMentionRange] = useState<{ start: number; end: number } | null>(null);
+  const [mentionFilter, setMentionFilter] = useState<"all" | "hitl">("all");
+  const [mentionIndex, setMentionIndex] = useState(0);
+
+  const threadEndRef = useRef<HTMLDivElement>(null);
+  const composerWrapRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
   const busy = running !== undefined;
   const signedIn = Boolean(user);
+
+  const activeSession = sessions.find((s) => s.id === activeSessionId);
+  const turns = activeSession?.turns ?? [];
+  const activeTurn = turns.find((t) => t.id === selectedTurnId) ?? turns[turns.length - 1];
+  const hasConversation = turns.length > 0 || running !== undefined;
 
   function openSession(current: User) {
     setUser(current);
     setProfile((value) => ({ ...value, founder_name: value.founder_name || current.full_name }));
+    const local = loadStoredSessions();
+    setSessions(local);
+    setVaultItems(loadVaultItems());
+
+    void api<
+      {
+        session_id: string;
+        title: string;
+        category: string;
+        skills_context: string;
+        updated_at: string;
+        turns: {
+          turn_id: string;
+          user_message: string;
+          selected_harness: string;
+          status: string;
+          routing: HarnessRoutingInfo;
+          selected_tools: string[];
+          hitl_decision?: string | null;
+          pipeline_result?: AnalysisResult | null;
+          agent_result?: AgentExecutionResult | null;
+          assistant_reply?: string;
+          llm_model?: string;
+        }[];
+      }[]
+    >("harness/sessions")
+      .then((serverRows) => {
+        if (!Array.isArray(serverRows) || serverRows.length === 0) return;
+        const mapped: SessionRecord[] = serverRows.map((row) => ({
+          id: row.session_id,
+          title: row.title,
+          updatedAt: row.updated_at,
+          turns: row.turns.map((t) => ({
+            id: t.turn_id,
+            mode:
+              t.selected_harness === "mcp_react_agent"
+                ? "agent"
+                : t.selected_harness === "puter_chat"
+                  ? "chat"
+                  : "pipeline",
+            useLlm: false,
+            selectedTools: t.selected_tools ?? [],
+            checkpointApproved: t.hitl_decision === "approve",
+            hitlState:
+              t.status === "AWAITING_HITL"
+                ? "pending"
+                : t.hitl_decision === "decline"
+                  ? "declined"
+                  : t.hitl_decision === "approve"
+                    ? "approved"
+                    : undefined,
+            userMessage: t.user_message,
+            llmReply: t.assistant_reply || undefined,
+            llmModel: t.llm_model || undefined,
+            routing: t.routing,
+            payload: {
+              founder_name: current.full_name,
+              bio: "Technical founder exploring productized market opportunities",
+              skills_text: row.skills_context || t.user_message,
+              category: row.category || "WORKFLOW_AUTOMATION",
+              available_hours: 15,
+              budget_usd: 500,
+              time_horizon_months: 6,
+            },
+            pipelineResult: t.pipeline_result ?? undefined,
+            agentResult: t.agent_result ?? undefined,
+          })),
+        }));
+        setSessions((prev) => {
+          const seen = new Set(prev.map((s) => s.id));
+          const merged = [...prev, ...mapped.filter((s) => !seen.has(s.id))];
+          saveStoredSessions(merged);
+          return merged;
+        });
+      })
+      .catch(() => {});
   }
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 860) {
+      setSidebarOpen(false);
+    }
+    void ensurePuterLoaded(6000).then(async (loaded) => {
+      setPuterReady(loaded);
+      if (loaded) {
+        const models = await discoverLivePuterModels();
+        setPuterModelsList(models);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
     const url = new URL(window.location.href);
     const oauthError = url.searchParams.get("auth_error");
     if (oauthError) {
-      setAuthError(oauthError === "account_exists"
-        ? "This email already has an account. Sign in with your original method."
-        : "Sign-in could not be completed. Please try again.");
+      setAuthError(
+        oauthError === "account_exists"
+          ? "This email already has an account. Sign in with your original method."
+          : "Sign-in could not be completed. Please try again."
+      );
       url.searchParams.delete("auth_error");
       window.history.replaceState(null, "", url);
     }
-    void api<User>("auth/me", { signal: controller.signal }).then((current) => {
-      if (!controller.signal.aborted) openSession(current);
-    }).catch((error: Error) => {
-      if (!controller.signal.aborted && !(error instanceof ApiError && error.status === 401)) setAuthError(error.message);
-    }).finally(() => {
-      if (!controller.signal.aborted) setSessionChecked(true);
-    });
-    void api<AuthOptions>("auth/options", { signal: controller.signal }).then((options) => {
-      if (!controller.signal.aborted) setAuthOptions(options);
-    }).catch(() => {});
+    void api<User>("auth/me", { signal: controller.signal })
+      .then((current) => {
+        if (!controller.signal.aborted) openSession(current);
+      })
+      .catch((error: Error) => {
+        if (!controller.signal.aborted && !(error instanceof ApiError && error.status === 401)) {
+          setAuthError(error.message);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSessionChecked(true);
+      });
+    void api<AuthOptions>("auth/options", { signal: controller.signal })
+      .then((options) => {
+        if (!controller.signal.aborted) setAuthOptions(options);
+      })
+      .catch(() => {});
     return () => controller.abort();
   }, []);
 
@@ -90,18 +509,67 @@ export default function Workspace() {
     if (!signedIn) return;
     const controller = new AbortController();
     setCategoryError("");
-    void api<string[]>("corpus/categories", { signal: controller.signal }).then((items) => {
-      if (controller.signal.aborted) return;
-      if (!Array.isArray(items) || items.length === 0 || items.some((item) => typeof item !== "string")) {
-        throw new Error("Market categories are unavailable.");
-      }
-      setCategories(items);
-      setProfile((value) => items.includes(value.category) ? value : { ...value, category: items[0] ?? "" });
-    }).catch(() => {
-      if (!controller.signal.aborted) setCategoryError("Could not load market categories. Try again.");
-    });
+    void api<string[]>("corpus/categories", { signal: controller.signal })
+      .then((items) => {
+        if (controller.signal.aborted) return;
+        if (!Array.isArray(items) || items.length === 0 || items.some((item) => typeof item !== "string")) {
+          throw new Error("Market categories are unavailable.");
+        }
+        setCategories(items);
+        setProfile((value) => (items.includes(value.category) ? value : { ...value, category: items[0] ?? "" }));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCategoryError("Could not load market categories. Try again.");
+      });
+
+    // Preload tools (with live MCP tools & HITL flags) for @ mentions in chat
+    void api<ToolSummary[]>("agent/tools?attach_mcp=true", { signal: controller.signal })
+      .then((tools) => {
+        if (!controller.signal.aborted && Array.isArray(tools)) {
+          setToolsList(tools);
+          setMcpAttached(true);
+        }
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        void api<ToolSummary[]>("agent/tools?attach_mcp=false", { signal: controller.signal })
+          .then((tools) => {
+            if (!controller.signal.aborted && Array.isArray(tools)) setToolsList(tools);
+          })
+          .catch(() => {});
+      });
+
     return () => controller.abort();
   }, [categoryAttempt, signedIn]);
+
+  useEffect(() => {
+    if (!constraintsOpen && !connectorsOpen && !mentionOpen) return;
+    function onPointerDown(event: MouseEvent) {
+      if (composerWrapRef.current && !composerWrapRef.current.contains(event.target as Node)) {
+        setConstraintsOpen(false);
+        setMentionOpen(false);
+      }
+    }
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape") {
+        setConstraintsOpen(false);
+        setConnectorsOpen(false);
+        setMentionOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [constraintsOpen, connectorsOpen, mentionOpen]);
+
+  useEffect(() => {
+    if (turns.length > 0) {
+      threadEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [turns.length, running]);
 
   async function authenticate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -113,8 +581,13 @@ export default function Workspace() {
     try {
       const current = await api<User>(register ? "auth/session/register" : "auth/session/login", {
         method: "POST",
-        headers: { ...workspaceHeaders, "Content-Type": register ? "application/json" : "application/x-www-form-urlencoded" },
-        body: register ? JSON.stringify({ email, password, full_name: String(form.get("full_name") ?? "").trim() }) : new URLSearchParams({ username: email, password }),
+        headers: {
+          ...workspaceHeaders,
+          "Content-Type": register ? "application/json" : "application/x-www-form-urlencoded",
+        },
+        body: register
+          ? JSON.stringify({ email, password, full_name: String(form.get("full_name") ?? "").trim() })
+          : new URLSearchParams({ username: email, password }),
       });
       openSession(current);
     } catch (error) {
@@ -127,12 +600,13 @@ export default function Workspace() {
   function clearWorkspace() {
     setUser(undefined);
     setRegister(false);
-    setProfile((value) => ({ ...initial, category: categories[0] ?? value.category }));
-    setResult(undefined);
-    setSubmitted(undefined);
-    setView("setup");
+    setProfile((value) => ({ ...initialPayload, category: categories[0] ?? value.category }));
+    setActiveSessionId(undefined);
+    setSelectedTurnId(undefined);
+    setSelectedTools([]);
     setCategories([]);
     setCategoryError("");
+    setPipelineError("");
   }
 
   async function signOut() {
@@ -149,26 +623,501 @@ export default function Workspace() {
     }
   }
 
-  function showView(next: "setup" | "results") {
-    setView(next);
-    requestAnimationFrame(() => {
-      document.getElementById("workspace-views")?.scrollIntoView({ block: "nearest", behavior: "instant" });
-      document.getElementById(next === "results" ? "results-view" : "setup-view")?.focus({ preventScroll: true });
+  function update<K extends keyof Payload>(key: K, value: Payload[K]) {
+    setProfile((previous) => ({ ...previous, [key]: value }));
+  }
+
+  function persistSessions(nextSessions: SessionRecord[]) {
+    setSessions(nextSessions);
+    saveStoredSessions(nextSessions);
+  }
+
+  function startNewSession() {
+    setActiveSessionId(undefined);
+    setSelectedTurnId(undefined);
+    setSelectedTools([]);
+    setPipelineError("");
+    setConstraintsOpen(false);
+    setMentionOpen(false);
+    setProfile((prev) => ({
+      ...initialPayload,
+      founder_name: prev.founder_name || user?.full_name || "",
+      category: categories[0] ?? prev.category,
+    }));
+    if (typeof window !== "undefined" && window.innerWidth < 860) {
+      setSidebarOpen(false);
+    }
+  }
+
+  function selectRecentSession(session: SessionRecord) {
+    setActiveSessionId(session.id);
+    const lastTurn = session.turns[session.turns.length - 1];
+    setSelectedTurnId(lastTurn?.id);
+    if (lastTurn) {
+      setProfile({ ...lastTurn.payload, skills_text: "" });
+      setMode(lastTurn.mode);
+      setUseLlm(lastTurn.useLlm);
+      setSelectedTools(lastTurn.selectedTools ?? []);
+      setArtifactOpen(Boolean(lastTurn.pipelineResult || lastTurn.agentResult));
+      setArtifactTab("overview");
+      setAgentArtifactTab("outputs");
+    }
+    setPipelineError("");
+    if (typeof window !== "undefined" && window.innerWidth < 860) {
+      setSidebarOpen(false);
+    }
+  }
+
+  function deleteSession(id: string) {
+    const next = sessions.filter((s) => s.id !== id);
+    persistSessions(next);
+    void api(`harness/sessions/${id}`, { method: "DELETE", headers: workspaceHeaders }).catch(() => {});
+    if (activeSessionId === id) {
+      startNewSession();
+    }
+  }
+
+  async function loadConnectors(attachMcp = mcpAttached) {
+    setConnectorsOpen(true);
+    setConnectorsBusy(true);
+    try {
+      const [skills, tools] = await Promise.all([
+        api<SkillSummary[]>("agent/skills"),
+        api<ToolSummary[]>(`agent/tools?attach_mcp=${attachMcp}`),
+      ]);
+      setSkillsList(skills);
+      setToolsList(tools);
+      setMcpAttached(attachMcp);
+    } catch {
+      // Keep modal visible even if tools inspect partially fails
+    } finally {
+      setConnectorsBusy(false);
+    }
+  }
+
+  // @ Mention Filtering
+  const hitlToolsCatalog = toolsList.filter((tool) => tool.requires_human_in_the_loop);
+  const filteredMentionTools = toolsList.filter((tool) => {
+    if (mentionFilter === "hitl" && !tool.requires_human_in_the_loop) return false;
+    if (!mentionQuery.trim()) return true;
+    const q = mentionQuery.toLowerCase();
+    return (
+      tool.name.toLowerCase().includes(q) ||
+      tool.description.toLowerCase().includes(q) ||
+      tool.source.toLowerCase().includes(q)
+    );
+  });
+
+  const loadedHitlTools = selectedTools
+    .map((name) => toolsList.find((t) => t.name === name))
+    .filter((t): t is ToolSummary => Boolean(t?.requires_human_in_the_loop));
+
+  function openMentionManually() {
+    setConstraintsOpen(false);
+    setMentionQuery("");
+    setMentionRange(null);
+    setMentionIndex(0);
+    setMentionOpen((prev) => !prev);
+  }
+
+  function selectToolFromMention(tool: ToolSummary) {
+    if (mentionRange) {
+      const current = profile.skills_text;
+      const cleaned = (current.slice(0, mentionRange.start) + current.slice(mentionRange.end)).replace(/\s{2,}/g, " ");
+      update("skills_text", cleaned.trimStart());
+    }
+    setSelectedTools((prev) => (prev.includes(tool.name) ? prev : [...prev, tool.name]));
+    setMode("agent");
+    setMentionOpen(false);
+    setMentionQuery("");
+    setMentionRange(null);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }
+
+  function removeLoadedTool(toolName: string) {
+    setSelectedTools((prev) => prev.filter((name) => name !== toolName));
+  }
+
+  function handleSkillsChange(event: ChangeEvent<HTMLTextAreaElement>) {
+    const value = event.target.value;
+    const caret = event.target.selectionStart ?? value.length;
+    update("skills_text", value);
+
+    const detected = detectMentionToken(value, caret);
+    if (detected) {
+      setMentionOpen(true);
+      setMentionQuery(detected.query);
+      setMentionRange({ start: detected.start, end: detected.end });
+      setMentionIndex(0);
+      setConstraintsOpen(false);
+    } else if (mentionRange !== null) {
+      setMentionOpen(false);
+      setMentionRange(null);
+    }
+  }
+
+  async function loadBeaconTelemetry() {
+    setBeaconOpen(true);
+    setBeaconBusy(true);
+    try {
+      const data = await api<{ entries: BeaconLogEntry[]; insights: string[] }>("harness/beacon");
+      setBeaconEntries(data.entries ?? []);
+      setBeaconInsights(data.insights ?? []);
+    } catch {
+      // Keep modal open cleanly
+    } finally {
+      setBeaconBusy(false);
+    }
+  }
+
+  function saveTurnToVault(turn: ConversationTurn) {
+    const pRes = turn.pipelineResult;
+    const aRes = turn.agentResult;
+    if (!pRes && !aRes && !turn.llmReply) return;
+    const imgOut = getGeneratedImageOutput(aRes);
+
+    const vaultMode: "pipeline" | "agent" | "chat" =
+      turn.mode === "agent" ? "agent" : turn.mode === "chat" ? "chat" : pRes ? "pipeline" : aRes ? "agent" : "chat";
+
+    const title = pRes
+      ? pRes.scorecard?.opportunity_name ??
+        pRes.founder_decision_memo?.primary_opportunity_title ??
+        readable(turn.payload.category)
+      : aRes
+        ? `${aRes.agent_name} · ${readable(turn.payload.category)}`
+        : `${turn.userMessage?.slice(0, 48) || readable(turn.payload.category)}`;
+
+    const summary = pRes
+      ? pRes.scorecard
+        ? `Scored ${pRes.scorecard.composite_score.toFixed(1)}/100. ${pRes.scorecard.recommendation}${
+            pRes.value_diagnosis ? ` Bottleneck: ${readable(pRes.value_diagnosis.bottleneck_dimension)}.` : ""
+          }`
+        : `Status: ${statusLabels[pRes.status] ?? readable(pRes.status)}`
+      : aRes
+        ? aRes.final_summary
+        : (turn.llmReply ?? "").slice(0, 220);
+
+    const nextVault = upsertVaultItem({
+      id: `vault-${turn.id}`,
+      turnId: turn.id,
+      savedAt: new Date().toISOString(),
+      title,
+      mode: vaultMode,
+      category: turn.payload.category,
+      founderName: turn.payload.founder_name,
+      bio: turn.payload.bio,
+      skillsText: turn.payload.skills_text,
+      score: pRes?.scorecard?.composite_score,
+      status: pRes ? pRes.status : aRes?.status ?? "COMPLETED",
+      summary,
+      llmReply: turn.llmReply,
+      llmModel: turn.llmModel,
+      notes: "",
+      loadedTools: turn.selectedTools,
+      generatedImageUrl: imgOut?.image_data_url,
+      generatedImagePrompt: imgOut?.prompt_used,
+      pipelineResult: pRes,
+      agentResult: aRes,
+    });
+    setVaultItems(nextVault);
+  }
+
+  function upsertSessionTurn(
+    title: string,
+    turn: ConversationTurn,
+    replaceTurn: boolean,
+    explicitSessionId?: string
+  ): string {
+    const now = new Date().toISOString();
+    const targetId = explicitSessionId ?? activeSessionId ?? `sess-${Date.now()}`;
+    setSessions((prev) => {
+      const exists = prev.some((s) => s.id === targetId);
+      let ordered: SessionRecord[];
+      if (exists) {
+        const nextSessions = prev.map((session) => {
+          if (session.id !== targetId) return session;
+          const updatedTurns = replaceTurn
+            ? session.turns.map((item) => (item.id === turn.id ? turn : item))
+            : [...session.turns, turn];
+          return {
+            ...session,
+            title,
+            updatedAt: now,
+            turns: updatedTurns,
+          };
+        });
+        const target = nextSessions.find((s) => s.id === targetId);
+        ordered = target ? [target, ...nextSessions.filter((s) => s.id !== targetId)] : nextSessions;
+      } else {
+        const newSession: SessionRecord = {
+          id: targetId,
+          title,
+          updatedAt: now,
+          turns: [turn],
+        };
+        ordered = [newSession, ...prev];
+      }
+      saveStoredSessions(ordered);
+      return ordered;
+    });
+    if (!activeSessionId || activeSessionId !== targetId) {
+      setActiveSessionId(targetId);
+    }
+    return targetId;
+  }
+
+  function patchTurnInSession(sessionId: string, turnId: string, patch: Partial<ConversationTurn>) {
+    const now = new Date().toISOString();
+    setSessions((prev) => {
+      const next = prev.map((session) => {
+        if (session.id !== sessionId) return session;
+        return {
+          ...session,
+          updatedAt: now,
+          turns: session.turns.map((t) => (t.id === turnId ? { ...t, ...patch } : t)),
+        };
+      });
+      saveStoredSessions(next);
+      return next;
     });
   }
 
-  async function run(payload: Payload, confirm: boolean) {
-    setRunning(confirm ? "memo" : "analysis");
-    setPipelineError("");
+  function persistReplyToHarnessDb(sessionId: string, turnId: string, assistantReply: string, llmModel: string) {
+    void api(`harness/sessions/${sessionId}/turns/${turnId}/reply`, {
+      method: "POST",
+      headers: { ...workspaceHeaders, "Content-Type": "application/json" },
+      body: JSON.stringify({ assistant_reply: assistantReply, llm_model: llmModel }),
+    }).catch(() => {});
+  }
+
+  async function synthesizePuterForTurn(
+    sessionId: string,
+    turn: ConversationTurn,
+    history: { user: string; assistant?: string }[]
+  ) {
+    const promptText = turn.userMessage ?? turn.payload.skills_text;
+    if (!puterEnabled) {
+      const fallback = buildDeterministicFallbackReply({
+        userMessage: promptText,
+        founderName: turn.payload.founder_name,
+        category: turn.payload.category,
+        includeRootCause,
+        pipelineResult: turn.pipelineResult,
+        agentResult: turn.agentResult,
+        assistantPreamble: turn.assistantPreamble,
+      });
+      patchTurnInSession(sessionId, turn.id, {
+        llmReply: fallback,
+        llmModel: "Structured Summary (Puter LLM Off)",
+        llmError: undefined,
+      });
+      persistReplyToHarnessDb(sessionId, turn.id, fallback, "Structured Summary (Puter LLM Off)");
+      return;
+    }
+
+    setRunning("llm");
     try {
-      const next = await api<AnalysisResult>("pipeline/run", {
+      const reply = await generateConversationalReply({
+        model: puterModel,
+        userPrompt: promptText,
+        founderName: turn.payload.founder_name,
+        bio: turn.payload.bio,
+        skillsText: turn.payload.skills_text,
+        category: turn.payload.category,
+        hoursPerWeek: turn.payload.available_hours,
+        budgetUsd: turn.payload.budget_usd,
+        horizonMonths: turn.payload.time_horizon_months,
+        includeRootCause,
+        history,
+        beaconInsights: turn.beaconContext,
+        pipelineResult: turn.pipelineResult,
+        agentResult: turn.agentResult,
+      });
+      setPuterReady(true);
+      setPuterNeedsAuth(false);
+      patchTurnInSession(sessionId, turn.id, {
+        llmReply: reply.text,
+        llmModel: reply.modelUsed,
+        llmError: undefined,
+        llmAuthRequired: false,
+      });
+      persistReplyToHarnessDb(sessionId, turn.id, reply.text, reply.modelUsed);
+    } catch (err) {
+      const authNeeded = err instanceof PuterAuthError;
+      const errMsg = err instanceof Error ? err.message : "Puter.js LLM call failed.";
+      if (authNeeded) setPuterNeedsAuth(true);
+      const fallback = buildDeterministicFallbackReply({
+        userMessage: promptText,
+        founderName: turn.payload.founder_name,
+        category: turn.payload.category,
+        includeRootCause,
+        pipelineResult: turn.pipelineResult,
+        agentResult: turn.agentResult,
+        assistantPreamble: turn.assistantPreamble,
+      });
+      const label = authNeeded ? "Puter Sign-In Required (Fallback shown)" : "Harness Fallback";
+      patchTurnInSession(sessionId, turn.id, {
+        llmReply: fallback,
+        llmModel: label,
+        llmError: errMsg,
+        llmAuthRequired: authNeeded,
+      });
+      persistReplyToHarnessDb(sessionId, turn.id, fallback, label);
+    } finally {
+      setRunning(undefined);
+    }
+  }
+
+  async function connectPuterAndRetry(turn: ConversationTurn) {
+    try {
+      if (turn.llmAuthRequired) {
+        await signInToPuter();
+      }
+      setPuterNeedsAuth(false);
+      setPuterReady(true);
+      const sid = activeSessionId;
+      if (sid) {
+        const hist = turns
+          .filter((t) => t.id !== turn.id)
+          .map((t) => ({ user: t.userMessage ?? t.payload.skills_text, assistant: t.llmReply }));
+        await synthesizePuterForTurn(sid, turn, hist);
+      }
+    } catch (error) {
+      setPipelineError(error instanceof Error ? error.message : "Could not connect Puter.js.");
+    }
+  }
+
+  async function executeDiscovery(
+    payload: Payload,
+    runMode: RunMode,
+    confirmCheckpoint = false,
+    existingTurnId?: string,
+    toolsOverride?: string[],
+    userPromptText?: string
+  ) {
+    const toolsToUse = toolsOverride ?? selectedTools;
+    const promptForChat = userPromptText ?? payload.skills_text;
+    const priorHistory = turns
+      .filter((t) => t.id !== existingTurnId)
+      .map((t) => ({ user: t.userMessage ?? t.payload.skills_text, assistant: t.llmReply }));
+    const latestPipeline = [...turns].reverse().find((t) => t.pipelineResult)?.pipelineResult;
+    const latestAgent = [...turns].reverse().find((t) => t.agentResult)?.agentResult;
+
+    setPipelineError("");
+    setConstraintsOpen(false);
+    setMentionOpen(false);
+
+    const targetHarness =
+      runMode === "agent"
+        ? "mcp_react_agent"
+        : runMode === "pipeline"
+          ? "opportunity_pipeline"
+          : runMode === "chat"
+            ? "puter_chat"
+            : "auto";
+
+    const runKind = runMode === "chat" ? "llm" : runMode === "agent" ? "agent" : confirmCheckpoint ? "memo" : "analysis";
+    setRunning(runKind);
+
+    try {
+      const turnId = existingTurnId ?? `turn-${Date.now()}`;
+      const sessionId = activeSessionId ?? `sess-${Date.now()}`;
+      const harnessRes = await api<HarnessRunApiResponse>("harness/run", {
         method: "POST",
         headers: { ...workspaceHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify({ ...payload, confirm_checkpoint: confirm }),
+        body: JSON.stringify({
+          session_id: sessionId,
+          turn_id: turnId,
+          message: promptForChat,
+          founder_name: payload.founder_name,
+          bio: payload.bio,
+          skills_text: payload.skills_text,
+          category: payload.category,
+          available_hours: payload.available_hours,
+          budget_usd: payload.budget_usd,
+          time_horizon_months: payload.time_horizon_months,
+          target_harness: targetHarness,
+          selected_tools: toolsToUse,
+          confirm_checkpoint: confirmCheckpoint,
+          hitl_decision: confirmCheckpoint ? "approve" : undefined,
+          use_llm: useLlm,
+          attach_mcp: true,
+        }),
       });
-      setSubmitted(payload);
-      setResult(next);
-      if (!confirm) showView("results");
+
+      const resolvedMode: RunMode =
+        harnessRes.selected_harness === "mcp_react_agent"
+          ? "agent"
+          : harnessRes.selected_harness === "puter_chat"
+            ? "chat"
+            : "pipeline";
+
+      if (harnessRes.status === "AWAITING_HITL") {
+        const pendingTurn: ConversationTurn = {
+          id: harnessRes.turn_id,
+          mode: resolvedMode,
+          useLlm,
+          selectedTools: toolsToUse,
+          checkpointApproved: false,
+          hitlState: "pending",
+          userMessage: promptForChat,
+          routing: harnessRes.routing,
+          beaconContext: harnessRes.beacon_context,
+          assistantPreamble: harnessRes.assistant_preamble,
+          payload,
+        };
+        const title = `${readable(payload.category)} · HITL Approval`;
+        upsertSessionTurn(title, pendingTurn, Boolean(existingTurnId), harnessRes.session_id);
+        setSelectedTurnId(harnessRes.turn_id);
+        setProfile((prev) => ({ ...prev, skills_text: "" }));
+        setRunning(undefined);
+        return;
+      }
+
+      const newTurn: ConversationTurn = {
+        id: harnessRes.turn_id,
+        mode: resolvedMode,
+        useLlm,
+        selectedTools: toolsToUse,
+        checkpointApproved: confirmCheckpoint,
+        hitlState: confirmCheckpoint ? "approved" : undefined,
+        userMessage: promptForChat,
+        routing: harnessRes.routing,
+        beaconContext: harnessRes.beacon_context,
+        assistantPreamble: harnessRes.assistant_preamble,
+        payload,
+        pipelineResult: harnessRes.pipeline_result ?? undefined,
+        agentResult: harnessRes.agent_result ?? undefined,
+      };
+
+      const title =
+        harnessRes.pipeline_result?.scorecard?.opportunity_name ??
+        harnessRes.pipeline_result?.founder_decision_memo?.primary_opportunity_title ??
+        (harnessRes.selected_harness === "mcp_react_agent"
+          ? `${readable(payload.category)} · MCP Agent`
+          : `${promptForChat.slice(0, 38)}${promptForChat.length > 38 ? "..." : ""}`);
+
+      const sid = upsertSessionTurn(title, newTurn, Boolean(existingTurnId), harnessRes.session_id);
+      setSelectedTurnId(harnessRes.turn_id);
+      if (harnessRes.pipeline_result) {
+        setArtifactTab("overview");
+        setArtifactOpen(true);
+      } else if (harnessRes.agent_result) {
+        setAgentArtifactTab("outputs");
+        setArtifactOpen(true);
+      }
+      setProfile((prev) => ({ ...prev, skills_text: "" }));
+
+      // For chat turns without a new artifact, include prior artifact context for grounded Puter answers
+      await synthesizePuterForTurn(
+        sid,
+        {
+          ...newTurn,
+          pipelineResult: newTurn.pipelineResult ?? latestPipeline,
+          agentResult: newTurn.agentResult ?? latestAgent,
+        },
+        priorHistory
+      );
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         clearWorkspace();
@@ -176,126 +1125,1656 @@ export default function Workspace() {
       } else {
         setPipelineError(error instanceof Error ? error.message : "Could not run the analysis.");
       }
-    } finally {
       setRunning(undefined);
     }
   }
 
-  function update<K extends keyof Payload>(key: K, value: Payload[K]) {
-    setProfile((previous) => ({ ...previous, [key]: value }));
+  function declineTurn(turnId: string, note: string) {
+    const targetTurn = turns.find((t) => t.id === turnId);
+    const now = new Date().toISOString();
+    const nextSessions = sessions.map((session) => {
+      if (session.id !== activeSessionId) return session;
+      return {
+        ...session,
+        updatedAt: now,
+        turns: session.turns.map((item) =>
+          item.id === turnId
+            ? {
+                ...item,
+                checkpointApproved: false,
+                hitlState: "declined" as const,
+                hitlDeclineNote: note,
+              }
+            : item
+        ),
+      };
+    });
+    persistSessions(nextSessions);
+
+    if (activeSessionId && targetTurn) {
+      void api("harness/run", {
+        method: "POST",
+        headers: { ...workspaceHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_id: activeSessionId,
+          turn_id: turnId,
+          message: targetTurn.userMessage ?? targetTurn.payload.skills_text,
+          founder_name: targetTurn.payload.founder_name,
+          bio: targetTurn.payload.bio,
+          skills_text: targetTurn.payload.skills_text,
+          category: targetTurn.payload.category,
+          available_hours: targetTurn.payload.available_hours,
+          budget_usd: targetTurn.payload.budget_usd,
+          time_horizon_months: targetTurn.payload.time_horizon_months,
+          target_harness: targetTurn.mode === "agent" ? "mcp_react_agent" : "auto",
+          selected_tools: targetTurn.selectedTools,
+          hitl_decision: "decline",
+        }),
+      }).catch(() => {});
+    }
   }
 
-  function submitAnalysis(event: FormEvent<HTMLFormElement>) {
+  function submitComposer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const founderName = profile.founder_name.trim();
-    const bio = profile.bio.trim();
-    const skills = profile.skills_text.trim();
-    if (!founderName || !bio || !skills) {
-      setPipelineError("Enter a founder name, background, and skills before running the analysis.");
+    const founderName = (profile.founder_name || user?.full_name || "Founder").trim();
+    const cleanedMessage = profile.skills_text.replace(/(?:^|\s)@[a-zA-Z0-9_-]*$/, "").trim();
+    const priorSkills = turns[turns.length - 1]?.payload.skills_text ?? "";
+    const effectiveSkills =
+      mode === "chat"
+        ? priorSkills || cleanedMessage || "ai automation, software engineering"
+        : cleanedMessage || priorSkills || (selectedTools.length > 0 ? "python, fastapi, workflow automation" : "");
+    const userPrompt = cleanedMessage || effectiveSkills;
+    const bio = profile.bio.trim() || turns[turns.length - 1]?.payload.bio || "Technical founder exploring productized market opportunities";
+
+    if (!userPrompt) {
+      setPipelineError("Write a message, describe your skills, or load a tool with @ before sending.");
       return;
     }
-    void run({ ...profile, founder_name: founderName, bio, skills_text: skills }, false);
+
+    const submittedPayload: Payload = {
+      ...profile,
+      founder_name: founderName,
+      bio,
+      skills_text: effectiveSkills,
+    };
+
+    void executeDiscovery(submittedPayload, mode, false, undefined, undefined, userPrompt);
+  }
+
+  function handleTextareaKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (mentionOpen && filteredMentionTools.length > 0) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setMentionIndex((idx) => (idx + 1) % filteredMentionTools.length);
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setMentionIndex((idx) => (idx - 1 + filteredMentionTools.length) % filteredMentionTools.length);
+        return;
+      }
+      if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
+        event.preventDefault();
+        const picked = filteredMentionTools[mentionIndex] ?? filteredMentionTools[0];
+        if (picked) selectToolFromMention(picked);
+        return;
+      }
+    }
+
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      if (!busy && categories.length > 0) {
+        event.currentTarget.form?.requestSubmit();
+      }
+    }
+  }
+
+  function applyPreset(preset: (typeof starterPresets)[number]) {
+    setProfile((prev) => ({
+      ...prev,
+      founder_name: prev.founder_name || user?.full_name || "Founder",
+      category: categories.includes(preset.category) ? preset.category : prev.category,
+      bio: preset.bio,
+      skills_text: preset.skills_text,
+    }));
+    setPipelineError("");
   }
 
   if (!sessionChecked) {
-    return <main className={styles.sessionCheck}>
-      <div role="status"><LoaderCircle size={19} aria-hidden="true" /> Opening workspace...</div>
-    </main>;
+    return (
+      <main className={styles.sessionCheck}>
+        <div role="status">
+          <LoaderCircle size={19} aria-hidden="true" /> Opening workspace...
+        </div>
+      </main>
+    );
   }
 
   if (!user) {
-    return <SignIn
-      register={register}
-      busy={authBusy}
-      error={authError}
-      options={authOptions}
-      onSubmit={authenticate}
-      onModeChange={() => { setRegister(!register); setAuthError(""); }}
-    />;
+    return (
+      <SignIn
+        register={register}
+        busy={authBusy}
+        error={authError}
+        options={authOptions}
+        onSubmit={authenticate}
+        onModeChange={() => {
+          setRegister(!register);
+          setAuthError("");
+        }}
+      />
+    );
   }
 
-  const initials = user.full_name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
+  const initials = user.full_name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
+  const firstName = user.full_name.split(/\s+/)[0] || "Founder";
+  const canApprove = user.scopes.includes("memo:approve");
+  const showArtifactPane = Boolean(activeTurn && artifactOpen && (activeTurn.pipelineResult || activeTurn.agentResult));
+  const activeTurnSaved = activeTurn ? vaultItems.some((item) => item.turnId === activeTurn.id) : false;
 
-  return <div className={styles.app}>
-    <a href="#workspace-main" className="skip-link">Skip to workspace</a>
-    <header className={styles.header}>
-      <div className={styles.headerInner}>
-        <Brand />
-        <div className={styles.account}>
-          <span className={styles.avatar} aria-hidden="true">{initials}</span>
-          <span className={styles.accountName}>{user.full_name}</span>
-          <button className={styles.signOut} type="button" disabled={busy || authBusy} onClick={signOut}><LogOut size={16} aria-hidden="true" /> Sign out</button>
-        </div>
+  function renderLlmFooter(turn: ConversationTurn, icon: "bot" | "chat" = "bot") {
+    return (
+      <div className={styles.turnActionsRow} style={{ marginTop: "8px" }}>
+        {turn.routing && (
+          <span className={styles.llmSourceTag} title={turn.routing.reason}>
+            <Compass size={12} aria-hidden="true" />
+            <span>
+              Switch: {turn.routing.intent} → {turn.routing.selected_harness}
+            </span>
+          </span>
+        )}
+        {turn.llmModel && (
+          <span className={styles.llmSourceTag}>
+            {icon === "chat" ? <MessageSquare size={12} aria-hidden="true" /> : <Bot size={12} aria-hidden="true" />}
+            <span>{turn.llmModel}</span>
+          </span>
+        )}
+        {turn.llmError && (
+          <span style={{ fontSize: "0.75rem", color: "#8c2841" }} title={turn.llmError}>
+            ({turn.llmError})
+          </span>
+        )}
+        {(turn.llmAuthRequired || turn.llmError) && (
+          <button
+            type="button"
+            className="button button-outline"
+            style={{ minHeight: "28px", padding: "2px 10px", fontSize: "0.75rem" }}
+            onClick={() => void connectPuterAndRetry(turn)}
+          >
+            {turn.llmAuthRequired ? "Connect Puter.js for AI Reply" : "Retry Puter.js"}
+          </button>
+        )}
       </div>
-    </header>
+    );
+  }
 
-    <main id="workspace-main" className={styles.main}>
-      <div className={styles.intro}>
-        <span><Compass size={15} aria-hidden="true" /> Opportunity discovery</span>
-        <h1>Founder workspace</h1>
-        <p>Explore buyer problems, compare offers, and choose what to validate first.</p>
-      </div>
-      <nav id="workspace-views" className={styles.views} aria-label="Workspace views">
-        <button id="setup-view" type="button" aria-current={view === "setup" ? "page" : undefined} onClick={() => showView("setup")} disabled={busy}><ClipboardList size={17} aria-hidden="true" /> Analysis setup</button>
-        <button id="results-view" type="button" aria-current={view === "results" ? "page" : undefined} onClick={() => showView("results")} disabled={!result || busy}><BarChart3 size={17} aria-hidden="true" /> Analysis results</button>
-      </nav>
-
-      {running && <div className={styles.progress} role="status"><LoaderCircle size={19} aria-hidden="true" /><div>
-        <strong>{running === "memo" ? "Generating your decision memo" : "Running opportunity analysis"}</strong>
-        <p>{running === "memo" ? "Applying your approval to the submitted inputs." : "Checking founder fit, buyer evidence, and offer options."}</p>
-      </div></div>}
-      {pipelineError && <p role="alert" className={styles.error}>{pipelineError}</p>}
-
-      {view === "results" && result && submitted ? <AnalysisResults result={result}
-        category={readable(submitted.category)} busy={busy} canApprove={user.scopes.includes("memo:approve")}
-        onApprove={() => void run(submitted, true)} onEdit={() => showView("setup")} />
-        : <div className={styles.setupGrid}>
-          <form className={styles.setupCard} onSubmit={submitAnalysis} aria-label="Opportunity analysis setup">
-            <fieldset disabled={busy}>
-              <legend><span className={styles.sectionHeading}><ClipboardList size={19} aria-hidden="true" /><span><strong>Founder profile</strong><small>Tell us what you can build and which market you want to explore.</small></span></span></legend>
-              <div className={styles.profileGrid}>
-                <label className={styles.field}>Founder name<input required maxLength={100} value={profile.founder_name} onChange={(event) => update("founder_name", event.target.value)} /></label>
-                <label className={styles.field}>Market category<select required value={categories.includes(profile.category) ? profile.category : ""} onChange={(event) => update("category", event.target.value)}>
-                  {categories.length === 0 && <option value="">{categoryError ? "Market categories unavailable" : "Loading market categories..."}</option>}
-                  {categories.map((category) => <option key={category} value={category}>{readable(category)}</option>)}
-                </select></label>
-                <label className={styles.field}>Background<textarea required value={profile.bio} placeholder="Describe your experience and the problems you've worked on" onChange={(event) => update("bio", event.target.value)} /></label>
-                <label className={styles.field}>Skills<textarea required value={profile.skills_text} placeholder="Python, customer research, workflow automation" onChange={(event) => update("skills_text", event.target.value)} /></label>
+  function renderComposer(docked: boolean) {
+    return (
+      <div className={styles.composerForm} ref={composerWrapRef}>
+        {mentionOpen && (
+          <div className={styles.mentionPopover} role="listbox" aria-label="Load tools into chat">
+            <div className={styles.mentionHeader}>
+              <span className={styles.mentionTitle}>
+                <AtSign size={14} aria-hidden="true" />
+                <span>Load tools into chat {mentionQuery ? `· "${mentionQuery}"` : ""}</span>
+              </span>
+              <div className={styles.mentionTabs} role="group" aria-label="Filter tools">
+                <button
+                  type="button"
+                  className={mentionFilter === "all" ? styles.mentionTabActive : styles.mentionTab}
+                  onClick={() => {
+                    setMentionFilter("all");
+                    setMentionIndex(0);
+                  }}
+                >
+                  All ({toolsList.length})
+                </button>
+                <button
+                  type="button"
+                  className={mentionFilter === "hitl" ? styles.mentionTabActive : styles.mentionTab}
+                  onClick={() => {
+                    setMentionFilter("hitl");
+                    setMentionIndex(0);
+                  }}
+                >
+                  Human-in-the-Loop ({hitlToolsCatalog.length})
+                </button>
               </div>
-              {categoryError && <div className={styles.formActions}>
-                <p role="alert">{categoryError}</p>
-                <button className="button button-outline" type="button" onClick={() => setCategoryAttempt((attempt) => attempt + 1)}>Retry market categories</button>
-              </div>}
-            </fieldset>
-            <fieldset className={styles.constraints} disabled={busy}>
-              <legend><span className={styles.sectionHeading}><Workflow size={19} aria-hidden="true" /><span><strong>Time and budget</strong><small>Set the limits the analysis should work within.</small></span></span></legend>
-              <div className={styles.constraintGrid}>
-                {constraints.map(([key, caption, min, max, step]) => <label className={styles.field} key={key}>
-                  {caption}<input required type="number" min={min} max={max} step={step} value={Number.isNaN(profile[key]) ? "" : profile[key]} onChange={(event) => update(key, event.target.valueAsNumber)} />
-                </label>)}
-              </div>
-            </fieldset>
-            <div className={styles.formActions}>
-              <button className="button button-primary" type="submit" disabled={busy || categories.length === 0}>
-                {running === "analysis" ? "Analyzing..." : "Run opportunity analysis"}
-              </button>
-              <Link className="button button-outline" href="/#evidence">Explore an example</Link>
             </div>
-          </form>
 
-          <aside className={styles.aside} aria-labelledby="run-preview-title">
-            <h2 id="run-preview-title">What your run returns</h2>
-            <ul>
-              <li><BarChart3 size={18} aria-hidden="true" /><div><strong>Opportunity score</strong><p>See which signals support the opportunity and how well it fits your skills.</p></div></li>
-              <li><Search size={18} aria-hidden="true" /><div><strong>Offer options</strong><p>Compare deliverables, estimated prices, and delivery effort.</p></div></li>
-              <li><FileText size={18} aria-hidden="true" /><div><strong>Decision memo</strong><p>Review the founder checkpoint to unlock a first validation experiment.</p></div></li>
-            </ul>
-            <dl className={styles.asideSummary}>
-              <div><dt>Weekly capacity</dt><dd>{Number.isFinite(profile.available_hours) ? profile.available_hours + " h" : "?"}</dd></div>
-              <div><dt>Starting budget</dt><dd>{Number.isFinite(profile.budget_usd) ? currency.format(profile.budget_usd) : "?"}</dd></div>
-            </dl>
-          </aside>
-        </div>}
-    </main>
-  </div>;
+            <div className={styles.mentionList}>
+              {filteredMentionTools.length === 0 ? (
+                <p className={styles.recentsEmpty}>No matching tools found.</p>
+              ) : (
+                filteredMentionTools.map((tool, idx) => {
+                  const isSelected = idx === mentionIndex;
+                  const alreadyLoaded = selectedTools.includes(tool.name);
+                  return (
+                    <button
+                      key={`${tool.source}-${tool.name}`}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      className={isSelected ? styles.mentionOptionActive : styles.mentionOption}
+                      onClick={() => selectToolFromMention(tool)}
+                    >
+                      <div className={styles.mentionOptionTop}>
+                        <strong>@{tool.name}</strong>
+                        <span className={styles.mentionSourceTag}>{tool.source}</span>
+                        {tool.requires_human_in_the_loop && (
+                          <span className={styles.hitlBadge}>
+                            <ShieldAlert size={11} aria-hidden="true" />
+                            Human-in-the-Loop
+                          </span>
+                        )}
+                        {alreadyLoaded && <span className={styles.mentionSourceTag}>Loaded</span>}
+                      </div>
+                      <span className={styles.mentionDesc}>{tool.description}</span>
+                      {tool.requires_human_in_the_loop && tool.hitl_reason && (
+                        <span className={styles.mentionHitlNote}>Requires approval: {tool.hitl_reason}</span>
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+
+        {constraintsOpen && (
+          <div className={styles.constraintsPopover} role="dialog" aria-label="Founder constraints">
+            <div className={styles.popoverHeader}>
+              <strong>Founder constraints &amp; identity</strong>
+              <button
+                type="button"
+                className={styles.iconButton}
+                onClick={() => setConstraintsOpen(false)}
+                aria-label="Close constraints"
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <div className={styles.popoverGrid}>
+              <label className={styles.popoverField}>
+                Founder name
+                <input
+                  required
+                  maxLength={100}
+                  value={profile.founder_name}
+                  onChange={(e) => update("founder_name", e.target.value)}
+                />
+              </label>
+              <label className={styles.popoverField}>
+                Hours / week
+                <input
+                  required
+                  type="number"
+                  min={1}
+                  max={100}
+                  step="any"
+                  value={Number.isNaN(profile.available_hours) ? "" : profile.available_hours}
+                  onChange={(e) => update("available_hours", e.target.valueAsNumber)}
+                />
+              </label>
+              <label className={styles.popoverField}>
+                Budget (USD)
+                <input
+                  required
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={Number.isNaN(profile.budget_usd) ? "" : profile.budget_usd}
+                  onChange={(e) => update("budget_usd", e.target.valueAsNumber)}
+                />
+              </label>
+              <label className={styles.popoverField}>
+                Horizon (months)
+                <input
+                  required
+                  type="number"
+                  min={1}
+                  max={60}
+                  step={1}
+                  value={Number.isNaN(profile.time_horizon_months) ? "" : profile.time_horizon_months}
+                  onChange={(e) => update("time_horizon_months", e.target.valueAsNumber)}
+                />
+              </label>
+            </div>
+          </div>
+        )}
+
+        <form className={styles.composerCard} onSubmit={submitComposer} aria-label="Opportunity discovery composer">
+          <div className={styles.bioRow}>
+            <label htmlFor={docked ? "bio-docked" : "bio-home"} className={styles.bioLabel}>
+              Background
+            </label>
+            <input
+              id={docked ? "bio-docked" : "bio-home"}
+              className={styles.bioInput}
+              disabled={busy}
+              value={profile.bio}
+              placeholder="e.g. Senior Python engineer experienced in B2B automation and APIs"
+              onChange={(e) => update("bio", e.target.value)}
+            />
+          </div>
+
+          <textarea
+            ref={textareaRef}
+            className={`${styles.promptTextarea} ${docked ? styles.promptTextareaDocked : ""}`}
+            disabled={busy}
+            value={profile.skills_text}
+            onKeyDown={handleTextareaKeyDown}
+            placeholder="Describe your skills or type @ to load tools into chat (e.g. @generate_image, @generate_founder_decision_memo)..."
+            onChange={handleSkillsChange}
+          />
+
+          {selectedTools.length > 0 && (
+            <div className={styles.loadedToolsBar} aria-label="Loaded tools">
+              {selectedTools.map((toolName) => {
+                const toolMeta = toolsList.find((t) => t.name === toolName);
+                const isHitl = Boolean(toolMeta?.requires_human_in_the_loop);
+                return (
+                  <span
+                    key={toolName}
+                    className={isHitl ? styles.loadedToolPillHitl : styles.loadedToolPill}
+                    title={toolMeta?.hitl_reason ?? toolMeta?.description ?? toolName}
+                  >
+                    {isHitl ? <ShieldAlert size={12} aria-hidden="true" /> : <Wrench size={12} aria-hidden="true" />}
+                    <span>@{toolName}</span>
+                    {isHitl && <small>(HITL)</small>}
+                    <button
+                      type="button"
+                      className={styles.loadedToolRemove}
+                      aria-label={`Remove ${toolName}`}
+                      onClick={() => removeLoadedTool(toolName)}
+                    >
+                      <X size={11} />
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          )}
+
+          {loadedHitlTools.length > 0 && (
+            <div className={styles.hitlComposerBanner} role="note">
+              <div className={styles.hitlComposerTitle}>
+                <ShieldAlert size={14} aria-hidden="true" />
+                <span>Tools requiring Human-in-the-Loop ({loadedHitlTools.length})</span>
+              </div>
+              <ul className={styles.hitlComposerList}>
+                {loadedHitlTools.map((tool) => (
+                  <li key={tool.name}>
+                    <code>@{tool.name}</code> — {tool.hitl_reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className={styles.composerToolbar}>
+            <div className={styles.composerChips}>
+              <button
+                type="button"
+                className={`${styles.chipButton} ${mentionOpen ? styles.chipButtonActive : ""}`}
+                onClick={openMentionManually}
+                disabled={busy}
+                title="Load tools or inspect Human-in-the-Loop tools (@)"
+              >
+                <AtSign size={13} aria-hidden="true" />
+                <span>
+                  Tools{selectedTools.length > 0 ? ` (${selectedTools.length})` : ""}
+                  {hitlToolsCatalog.length > 0 ? ` · ${hitlToolsCatalog.length} HITL` : ""}
+                </span>
+              </button>
+
+              <label className={styles.chipSelectWrap} title="Target market category">
+                <Layers size={13} aria-hidden="true" />
+                <select
+                  className={styles.chipSelect}
+                  aria-label="Market category"
+                  disabled={busy}
+                  value={categories.includes(profile.category) ? profile.category : ""}
+                  onChange={(e) => update("category", e.target.value)}
+                >
+                  {categories.length === 0 && (
+                    <option value="">{categoryError ? "Unavailable" : "Loading..."}</option>
+                  )}
+                  {categories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {readable(cat)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <button
+                type="button"
+                className={`${styles.chipButton} ${constraintsOpen ? styles.chipButtonActive : ""}`}
+                onClick={() => {
+                  setMentionOpen(false);
+                  setConstraintsOpen((open) => !open);
+                }}
+                disabled={busy}
+                title="Adjust hours, budget, horizon, and founder name"
+              >
+                <SlidersHorizontal size={13} aria-hidden="true" />
+                <span>
+                  {Number.isFinite(profile.available_hours) ? `${profile.available_hours}h` : "?h"} ·{" "}
+                  {Number.isFinite(profile.budget_usd) ? currency.format(profile.budget_usd) : "$?"} ·{" "}
+                  {Number.isFinite(profile.time_horizon_months) ? `${profile.time_horizon_months}mo` : "?mo"}
+                </span>
+              </button>
+
+              <div className={styles.modeSegment} role="group" aria-label="Execution harness">
+                <button
+                  type="button"
+                  aria-pressed={mode === "auto"}
+                  disabled={busy}
+                  title="Switch intent router: automatically picks Puter Chat, Pipeline, or MCP Agent"
+                  onClick={() => setMode("auto")}
+                >
+                  Auto
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={mode === "pipeline"}
+                  disabled={busy}
+                  onClick={() => setMode("pipeline")}
+                >
+                  Pipeline
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={mode === "agent"}
+                  disabled={busy}
+                  onClick={() => setMode("agent")}
+                >
+                  MCP Agent
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={mode === "chat"}
+                  disabled={busy}
+                  onClick={() => setMode("chat")}
+                >
+                  Chat
+                </button>
+              </div>
+
+              <label
+                className={`${styles.chipSelectWrap} ${
+                  !puterEnabled
+                    ? ""
+                    : puterNeedsAuth
+                      ? styles.puterChipAuth
+                      : puterReady
+                        ? styles.puterChipReady
+                        : ""
+                }`}
+                title="Puter.js client LLM model for conversational responses"
+              >
+                <Bot size={13} aria-hidden="true" />
+                <select
+                  className={styles.chipSelect}
+                  aria-label="Puter.js LLM model"
+                  disabled={busy}
+                  value={puterEnabled ? puterModel : "off"}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === "off") {
+                      setPuterEnabled(false);
+                    } else {
+                      setPuterEnabled(true);
+                      setPuterModel(val);
+                    }
+                  }}
+                >
+                  {puterModelsList.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                  <option value="off">Puter LLM: Off</option>
+                </select>
+              </label>
+
+              <button
+                type="button"
+                className={`${styles.chipButton} ${includeRootCause ? styles.chipButtonActive : ""}`}
+                onClick={() => setIncludeRootCause((v) => !v)}
+                disabled={busy}
+                title="Optionally include Buyer Symptoms and Root Cause of the Problem breakdown in replies"
+              >
+                <span>{includeRootCause ? "🩺 Symptoms & Root Cause: On" : "🩺 Symptoms & Root Cause: Off"}</span>
+              </button>
+
+              {mode === "agent" && (
+                <button
+                  type="button"
+                  className={`${styles.chipButton} ${useLlm ? styles.chipButtonActive : ""}`}
+                  onClick={() => setUseLlm((v) => !v)}
+                  disabled={busy}
+                  title="Toggle local Ollama LLM reasoning inside backend MCP loop"
+                >
+                  <Cpu size={13} aria-hidden="true" />
+                  <span>{useLlm ? "Ollama: On" : "Ollama: Off"}</span>
+                </button>
+              )}
+            </div>
+
+            <button
+              className={styles.sendBtn}
+              type="submit"
+              disabled={busy || categories.length === 0}
+              aria-label={busy ? "Running analysis" : "Run discovery"}
+              title="Run discovery (Enter)"
+            >
+              {busy ? (
+                <LoaderCircle size={16} className={styles.spin} aria-hidden="true" />
+              ) : (
+                <ArrowUp size={16} aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.shellApp}>
+      <a href="#workspace-main" className="skip-link">
+        Skip to workspace
+      </a>
+
+      {sidebarOpen && (
+        <div
+          className={styles.sidebarBackdrop}
+          aria-hidden="true"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* Left Collapsible Sidebar */}
+      <aside
+        className={`${styles.sidebar} ${!sidebarOpen ? styles.sidebarCollapsed : ""}`}
+        aria-label="Workspace navigation and history"
+      >
+        <div className={styles.sidebarTop}>
+          <Brand />
+          <button
+            type="button"
+            className={styles.iconButton}
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Collapse sidebar"
+            title="Collapse sidebar"
+          >
+            <PanelLeftClose size={17} />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          className={styles.newChatBtn}
+          onClick={startNewSession}
+          disabled={busy}
+        >
+          <SquarePen size={16} aria-hidden="true" />
+          <span>New discovery</span>
+        </button>
+
+        <nav className={styles.sidebarLinks} aria-label="Workspace destinations">
+          <Link href="/vault" className={styles.sidebarNavLink}>
+            <Archive size={15} aria-hidden="true" />
+            <span>Vault</span>
+            {vaultItems.length > 0 && <span className={styles.sidebarBadge}>{vaultItems.length}</span>}
+          </Link>
+          <Link href="/learning" className={styles.sidebarNavLink}>
+            <BookOpen size={15} aria-hidden="true" />
+            <span>Learning module</span>
+          </Link>
+          <Link href="/" className={styles.sidebarNavLink}>
+            <Home size={15} aria-hidden="true" />
+            <span>Landing overview</span>
+          </Link>
+        </nav>
+
+        <div className={styles.recentsSection}>
+          <div className={styles.recentsHeading}>Recents</div>
+          <div className={styles.recentsList}>
+            {sessions.length === 0 ? (
+              <p className={styles.recentsEmpty}>
+                Your opportunity analyses and MCP agent traces appear here.
+              </p>
+            ) : (
+              sessions.map((session) => {
+                const lastTurn = session.turns[session.turns.length - 1];
+                const score = lastTurn?.pipelineResult?.scorecard?.composite_score;
+                const isActive = session.id === activeSessionId;
+                return (
+                  <div
+                    key={session.id}
+                    className={`${styles.recentItem} ${isActive ? styles.recentItemActive : ""}`}
+                  >
+                    <button
+                      type="button"
+                      className={styles.recentSelect}
+                      onClick={() => selectRecentSession(session)}
+                    >
+                      <span className={styles.recentTitle}>{session.title}</span>
+                      <span className={styles.recentMeta}>
+                        <span>
+                          {lastTurn?.mode === "agent"
+                            ? "MCP Agent"
+                            : lastTurn?.mode === "chat"
+                              ? "Puter Chat"
+                              : "Pipeline"}
+                        </span>
+                        {typeof score === "number" && <span>· {score.toFixed(0)}/100</span>}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.recentDelete}
+                      aria-label={`Delete ${session.title}`}
+                      onClick={() => deleteSession(session.id)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        <div className={styles.sidebarFooter}>
+          <div className={styles.accountChip}>
+            <span className={styles.avatar} aria-hidden="true">
+              {initials}
+            </span>
+            <div className={styles.accountMeta}>
+              <span className={styles.accountName}>{user.full_name}</span>
+              <span className={styles.accountRole}>Founder workspace</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className={styles.signOutBtn}
+            disabled={busy || authBusy}
+            onClick={signOut}
+            title="Sign out"
+            aria-label="Sign out"
+          >
+            <LogOut size={16} />
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Conversational Stage + Right Artifact Split Pane */}
+      <div className={styles.workspaceSplit}>
+        <main id="workspace-main" className={styles.stage}>
+          <header className={styles.topBar}>
+            <div className={styles.topBarLeft}>
+              {!sidebarOpen && (
+                <button
+                  type="button"
+                  className={styles.iconButton}
+                  onClick={() => setSidebarOpen(true)}
+                  aria-label="Open sidebar"
+                  title="Open sidebar"
+                >
+                  <PanelLeft size={17} />
+                </button>
+              )}
+              <div className={styles.sessionTitleWrap}>
+                <span className={styles.sessionTitle}>
+                  {activeSession?.title ?? "New discovery"}
+                </span>
+                <span className={styles.modeBadge}>
+                  {mode === "auto"
+                    ? "Harness Router (Switch)"
+                    : mode === "agent"
+                      ? "MCP ReAct Agent"
+                      : mode === "chat"
+                        ? "Puter.js LLM Chat"
+                        : "13-Agent Pipeline"}
+                </span>
+              </div>
+            </div>
+
+            <div className={styles.topBarRight}>
+              <Link href="/vault" className={styles.topBarBtn}>
+                <Archive size={14} aria-hidden="true" />
+                <span>Vault{vaultItems.length > 0 ? ` (${vaultItems.length})` : ""}</span>
+              </Link>
+              <button
+                type="button"
+                className={styles.topBarBtn}
+                onClick={() => void loadBeaconTelemetry()}
+                title="View Switch routing & Agent-Beacon cross-harness memory"
+              >
+                <Sparkles size={14} aria-hidden="true" />
+                <span>Beacon</span>
+              </button>
+              <button
+                type="button"
+                className={styles.topBarBtn}
+                onClick={() => void loadConnectors(mcpAttached)}
+              >
+                <Wrench size={14} aria-hidden="true" />
+                <span>Skills &amp; MCP</span>
+              </button>
+              {activeTurn && (
+                <button
+                  type="button"
+                  className={`${styles.topBarBtn} ${showArtifactPane ? styles.topBarBtnActive : ""}`}
+                  onClick={() => setArtifactOpen((open) => !open)}
+                >
+                  <PanelRight size={14} aria-hidden="true" />
+                  <span>Artifact</span>
+                </button>
+              )}
+            </div>
+          </header>
+
+          {categoryError && (
+            <div style={{ padding: "10px 20px 0" }}>
+              <div className={styles.error} role="alert">
+                <AlertCircle size={16} />
+                <span>{categoryError}</span>
+                <button
+                  type="button"
+                  className="button button-outline"
+                  style={{ marginLeft: "auto", minHeight: "30px", padding: "3px 10px" }}
+                  onClick={() => setCategoryAttempt((a) => a + 1)}
+                >
+                  Retry
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!hasConversation ? (
+            <section className={styles.emptyStage} aria-label="Start a new opportunity discovery">
+              <div className={styles.emptyInner}>
+                <div className={styles.greetingRow}>
+                  <span className={styles.greetingMark} aria-hidden="true">
+                    <Compass size={21} />
+                  </span>
+                  <h1>
+                    {getGreeting()}, {firstName}
+                  </h1>
+                  <p>
+                    Explore buyer friction, type <code>@</code> to load tools into chat, and save findings
+                    to your Vault.
+                  </p>
+                </div>
+
+                {pipelineError && (
+                  <p role="alert" className={styles.error} style={{ width: "100%", marginBottom: "12px" }}>
+                    <AlertCircle size={16} />
+                    <span>{pipelineError}</span>
+                  </p>
+                )}
+
+                {renderComposer(false)}
+
+                <div className={styles.starterRow} aria-label="Example founder templates">
+                  {starterPresets.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      className={styles.starterChip}
+                      onClick={() => applyPreset(preset)}
+                    >
+                      <Sparkles size={15} aria-hidden="true" />
+                      <div>
+                        <strong>{preset.label}</strong>
+                        <span>{preset.summary}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+          ) : (
+            <div className={styles.threadArea}>
+              <div className={styles.threadScroll}>
+                <div className={styles.threadRail}>
+                  {turns.map((turn) => {
+                    const pRes = turn.pipelineResult;
+                    const aRes = turn.agentResult;
+                    const generatedImage = getGeneratedImageOutput(aRes);
+                    const isTurnSelected = activeTurn?.id === turn.id && showArtifactPane;
+                    const isSaved = vaultItems.some((item) => item.turnId === turn.id);
+
+                    const turnUsedToolNames = aRes
+                      ? Array.from(
+                          new Set([
+                            ...turn.selectedTools,
+                            ...aRes.traces.map((t) => t.tool_name).filter((n): n is string => Boolean(n)),
+                          ])
+                        )
+                      : turn.selectedTools;
+
+                    const turnHitlTools = turnUsedToolNames
+                      .map((name) => toolsList.find((t) => t.name === name))
+                      .filter((t): t is ToolSummary => Boolean(t?.requires_human_in_the_loop));
+
+                    return (
+                      <div key={turn.id} style={{ display: "grid", gap: "18px" }}>
+                        {/* User Prompt Bubble */}
+                        <div className={styles.userTurn}>
+                          <div className={styles.userBubble}>
+                            <div className={styles.userBubbleHeader}>
+                              <span>{turn.payload.founder_name}</span>
+                              <span>·</span>
+                              <span>{readable(turn.payload.category)}</span>
+                            </div>
+                            <p>{turn.userMessage ?? turn.payload.skills_text}</p>
+                            <div className={styles.userBubbleBio}>{turn.payload.bio}</div>
+                            <div className={styles.userTagRow}>
+                              <span className={styles.userTag}>
+                                {turn.payload.available_hours} h/wk
+                              </span>
+                              <span className={styles.userTag}>
+                                {currency.format(turn.payload.budget_usd)} budget
+                              </span>
+                              <span className={styles.userTag}>
+                                {turn.payload.time_horizon_months} mo horizon
+                              </span>
+                              <span className={styles.userTag}>
+                                {turn.mode === "agent"
+                                  ? "MCP Agent"
+                                  : turn.mode === "chat"
+                                    ? "Puter Chat"
+                                    : "Pipeline"}
+                              </span>
+                              {turn.selectedTools.map((toolName) => (
+                                <span key={toolName} className={styles.userTag}>
+                                  @{toolName}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Assistant Execution Turn */}
+                        <div className={styles.assistantTurn}>
+                          <span className={styles.assistantAvatar} aria-hidden="true">
+                            <Compass size={16} />
+                          </span>
+                          <div className={styles.assistantBody}>
+                            {/* Pre-execution Human-in-the-Loop Approve or Decline Gate */}
+                            {!pRes && !aRes && turn.hitlState === "pending" && (
+                              <div className={styles.chatCallout}>
+                                <div className={styles.chatCalloutHeader}>
+                                  <strong>
+                                    <ShieldAlert size={16} aria-hidden="true" />
+                                    Human-in-the-Loop Approval Required Before Processing
+                                  </strong>
+                                </div>
+                                <p style={{ fontSize: "0.87rem", color: "#523326" }}>
+                                  This request includes Human-in-the-Loop tool(s). Approve to execute the{" "}
+                                  {turn.mode === "agent" ? "MCP ReAct Agent" : "13-Agent Pipeline"}, or decline to stop.
+                                </p>
+                                <ul className={styles.checkList}>
+                                  {(turnHitlTools.length > 0
+                                    ? turnHitlTools
+                                    : turn.selectedTools.map((name) => ({
+                                        name,
+                                        source: "selected",
+                                        hitl_reason: "Requires explicit founder confirmation before running.",
+                                      }))
+                                  ).map((tool) => (
+                                    <li key={tool.name}>
+                                      <ShieldAlert size={14} aria-hidden="true" />
+                                      <span>
+                                        <code>@{tool.name}</code> ({tool.source}) —{" "}
+                                        {tool.hitl_reason ?? "Requires explicit founder confirmation."}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                                {canApprove ? (
+                                  <div className={styles.hitlBtnRow}>
+                                    <button
+                                      type="button"
+                                      className="button button-primary"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        void executeDiscovery(
+                                          turn.payload,
+                                          turn.mode,
+                                          true,
+                                          turn.id,
+                                          turn.selectedTools
+                                        )
+                                      }
+                                    >
+                                      Approve &amp; Process
+                                      <ArrowUpRight size={15} aria-hidden="true" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className={styles.declineBtn}
+                                      disabled={busy}
+                                      onClick={() =>
+                                        declineTurn(
+                                          turn.id,
+                                          "Declined by founder before processing. No HITL tools were executed."
+                                        )
+                                      }
+                                    >
+                                      <XCircle size={15} aria-hidden="true" />
+                                      Decline
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <p className={styles.muted}>
+                                    Your account does not have permission (`memo:approve`) to approve HITL execution.
+                                  </p>
+                                )}
+                              </div>
+                            )}
+
+                            {!pRes && !aRes && turn.hitlState === "declined" && (
+                              <div className={`${styles.chatCallout} ${styles.chatCalloutDeclined}`}>
+                                <div className={styles.chatCalloutHeader}>
+                                  <strong>
+                                    <XCircle size={16} aria-hidden="true" />
+                                    Execution Declined
+                                  </strong>
+                                </div>
+                                <p style={{ fontSize: "0.86rem", color: "#732338" }}>
+                                  {turn.hitlDeclineNote ??
+                                    "Declined at Human-in-the-Loop checkpoint. No actions were processed."}
+                                </p>
+                              </div>
+                            )}
+                            {/* Pipeline Execution Accordion */}
+                            {pRes && (
+                              <>
+                                {Array.isArray(pRes.run_log) && pRes.run_log.length > 0 && (
+                                  <details className={styles.traceBox}>
+                                    <summary>
+                                      <span className={styles.traceSummaryLeft}>
+                                        <Sparkles size={14} aria-hidden="true" />
+                                        <span>
+                                          Ran {pRes.run_log.length} pipeline stages
+                                          {pRes.from_cache ? " · Cached" : ""}
+                                        </span>
+                                      </span>
+                                      <ChevronDown size={15} aria-hidden="true" />
+                                    </summary>
+                                    <div className={styles.traceList}>
+                                      {pRes.run_log.map((entry, idx) => (
+                                        <div key={idx} className={styles.traceLogLine}>
+                                          <code>{String(idx + 1).padStart(2, "0")}</code>
+                                          <span>{String(entry)}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </details>
+                                )}
+
+                                <div className={styles.narrativeBlock}>
+                                  <h3>
+                                    {pRes.scorecard?.opportunity_name ??
+                                      pRes.founder_decision_memo?.primary_opportunity_title ??
+                                      "Opportunity analysis"}
+                                  </h3>
+                                  {turn.llmReply ? (
+                                    <>
+                                      <FormattedProse text={turn.llmReply} />
+                                      {renderLlmFooter(turn, "bot")}
+                                    </>
+                                  ) : (
+                                    <p>
+                                      {pRes.scorecard
+                                        ? `Scored ${pRes.scorecard.composite_score.toFixed(1)} / 100 (${statusLabels[pRes.status] ?? readable(pRes.status)}). ${pRes.scorecard.recommendation}`
+                                        : `Pipeline finished with status: ${statusLabels[pRes.status] ?? readable(pRes.status)}.`}
+                                      {pRes.value_diagnosis
+                                        ? ` Primary offer bottleneck: ${readable(pRes.value_diagnosis.bottleneck_dimension)}.`
+                                        : ""}
+                                    </p>
+                                  )}
+                                </div>
+
+                                <button
+                                  type="button"
+                                  className={`${styles.inlineArtifactCard} ${isTurnSelected ? styles.inlineArtifactCardActive : ""}`}
+                                  onClick={() => {
+                                    setSelectedTurnId(turn.id);
+                                    setArtifactOpen(true);
+                                  }}
+                                >
+                                  <div className={styles.inlineArtifactLeft}>
+                                    <span className={styles.inlineArtifactIcon}>
+                                      <FileText size={18} aria-hidden="true" />
+                                    </span>
+                                    <div className={styles.inlineArtifactText}>
+                                      <strong>
+                                        {pRes.scorecard?.opportunity_name ??
+                                          pRes.founder_decision_memo?.primary_opportunity_title ??
+                                          "Opportunity Artifact"}
+                                      </strong>
+                                      <span>
+                                        Scorecard, Value Equation &amp; 3-Tier Funnel ·{" "}
+                                        {statusLabels[pRes.status] ?? readable(pRes.status)}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <span className={styles.inlineArtifactPill}>
+                                    {isTurnSelected ? "Viewing" : "Open artifact"}
+                                  </span>
+                                </button>
+
+                                {pRes.founder_decision_memo ? (
+                                  <div className={`${styles.chatCallout} ${styles.chatCalloutReady}`}>
+                                    <div className={styles.chatCalloutHeader}>
+                                      <strong>
+                                        <Check size={16} aria-hidden="true" />
+                                        Founder Decision Memo unlocked
+                                      </strong>
+                                      <button
+                                        type="button"
+                                        className="button button-outline"
+                                        onClick={() => {
+                                          setSelectedTurnId(turn.id);
+                                          setArtifactTab("overview");
+                                          setArtifactOpen(true);
+                                        }}
+                                      >
+                                        View memo
+                                      </button>
+                                    </div>
+                                    <p style={{ fontSize: "0.87rem", color: "#2f4e31" }}>
+                                      <strong>First validation experiment:</strong>{" "}
+                                      {pRes.founder_decision_memo.first_validation_experiment}
+                                    </p>
+                                  </div>
+                                ) : (
+                                  pRes.human_checkpoint &&
+                                    (turn.hitlState === "declined" ? (
+                                      <div className={`${styles.chatCallout} ${styles.chatCalloutDeclined}`}>
+                                        <div className={styles.chatCalloutHeader}>
+                                          <strong>
+                                            <XCircle size={16} aria-hidden="true" />
+                                            Human Checkpoint Declined
+                                          </strong>
+                                        </div>
+                                        <p style={{ fontSize: "0.86rem", color: "#732338" }}>
+                                          {turn.hitlDeclineNote ??
+                                            "Checkpoint declined — Founder Decision Memo remains locked."}
+                                        </p>
+                                      </div>
+                                    ) : (
+                                      <div className={styles.chatCallout}>
+                                        <div className={styles.chatCalloutHeader}>
+                                          <strong>
+                                            <ClipboardList size={16} aria-hidden="true" />
+                                            Human-in-the-Loop Checkpoint awaiting approval
+                                          </strong>
+                                        </div>
+                                        <ul className={styles.checkList}>
+                                          {pRes.human_checkpoint.key_assumptions_to_verify.map((item, idx) => (
+                                            <li key={idx}>
+                                              <Check size={14} aria-hidden="true" />
+                                              <span>{item}</span>
+                                            </li>
+                                          ))}
+                                        </ul>
+                                        {hitlToolsCatalog.length > 0 && (
+                                          <p style={{ fontSize: "0.8rem", color: "#6b4331" }}>
+                                            <strong>HITL-gated tools:</strong>{" "}
+                                            {hitlToolsCatalog.map((t) => `@${t.name}`).join(", ")}
+                                          </p>
+                                        )}
+                                        {canApprove ? (
+                                          <div className={styles.hitlBtnRow}>
+                                            <button
+                                              type="button"
+                                              className="button button-primary"
+                                              disabled={busy}
+                                              onClick={() =>
+                                                void executeDiscovery(
+                                                  turn.payload,
+                                                  "pipeline",
+                                                  true,
+                                                  turn.id,
+                                                  turn.selectedTools
+                                                )
+                                              }
+                                            >
+                                              Approve &amp; unlock decision memo
+                                              <ArrowUpRight size={15} aria-hidden="true" />
+                                            </button>
+                                            <button
+                                              type="button"
+                                              className={styles.declineBtn}
+                                              disabled={busy}
+                                              onClick={() =>
+                                                declineTurn(
+                                                  turn.id,
+                                                  "Human checkpoint declined — Founder Decision Memo remains locked."
+                                                )
+                                              }
+                                            >
+                                              <XCircle size={15} aria-hidden="true" />
+                                              Decline
+                                            </button>
+                                          </div>
+                                        ) : (
+                                          <p className={styles.muted}>
+                                            Your account does not have permission to approve checkpoints.
+                                          </p>
+                                        )}
+                                      </div>
+                                    ))
+                                )}
+                              </>
+                            )}
+
+                            {/* Live MCP Agent Loop Turn */}
+                            {aRes && (
+                              <>
+                                <details className={styles.traceBox}>
+                                  <summary>
+                                    <span className={styles.traceSummaryLeft}>
+                                      <Cpu size={14} aria-hidden="true" />
+                                      <span>
+                                        {aRes.agent_name} · {aRes.iterations_used} iterations (
+                                        {aRes.traces.length} tool steps)
+                                      </span>
+                                    </span>
+                                    <ChevronDown size={15} aria-hidden="true" />
+                                  </summary>
+                                  <div className={styles.traceList}>
+                                    {aRes.traces.map((tr) => (
+                                      <div key={tr.iteration} className={styles.traceLogLine}>
+                                        <code>{tr.tool_name ?? tr.action_type}</code>
+                                        <span>
+                                          {tr.thought}
+                                          {tr.observation_summary ? ` → ${tr.observation_summary}` : ""}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </details>
+
+                                <div className={styles.narrativeBlock}>
+                                  <h3>{aRes.agent_name}</h3>
+                                  {turn.llmReply ? (
+                                    <>
+                                      <FormattedProse text={turn.llmReply} />
+                                      {renderLlmFooter(turn, "bot")}
+                                    </>
+                                  ) : (
+                                    <p>{aRes.final_summary}</p>
+                                  )}
+                                </div>
+
+                                {generatedImage?.image_data_url && (
+                                  <div className={styles.generatedImageCard}>
+                                    <div className={styles.chatCalloutHeader}>
+                                      <strong>
+                                        <ImageIcon size={16} aria-hidden="true" />
+                                        {generatedImage.offer_title ?? "Generated Offer Visual (@generate_image)"}
+                                      </strong>
+                                      <a
+                                        href={generatedImage.image_data_url}
+                                        download="offer-visual.png"
+                                        className="button button-outline"
+                                        style={{ minHeight: "30px", padding: "3px 10px", fontSize: "0.78rem" }}
+                                      >
+                                        <Download size={13} aria-hidden="true" />
+                                        Download PNG
+                                      </a>
+                                    </div>
+                                    <img
+                                      src={generatedImage.image_data_url}
+                                      alt={generatedImage.offer_title ?? "Generated offer visual"}
+                                      className={styles.generatedImg}
+                                    />
+                                    <div className={styles.generatedImageMeta}>
+                                      <span>
+                                        Prompt: {generatedImage.prompt_author_model ?? "SmolLM-135M"} · Render:{" "}
+                                        {generatedImage.image_model ?? "Smol Concept Renderer"}
+                                      </span>
+                                    </div>
+                                    {generatedImage.prompt_used && (
+                                      <p style={{ fontSize: "0.79rem", color: "var(--muted)", lineHeight: 1.45 }}>
+                                        <strong>Visual prompt:</strong> {generatedImage.prompt_used}
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
+
+                                {turnHitlTools.length > 0 &&
+                                  (turn.hitlState === "declined" ? (
+                                    <div className={`${styles.chatCallout} ${styles.chatCalloutDeclined}`}>
+                                      <div className={styles.chatCalloutHeader}>
+                                        <strong>
+                                          <XCircle size={16} aria-hidden="true" />
+                                          HITL Confirmation Declined
+                                        </strong>
+                                      </div>
+                                      <p style={{ fontSize: "0.86rem", color: "#732338" }}>
+                                        {turn.hitlDeclineNote ?? "Founder declined further HITL execution."}
+                                      </p>
+                                    </div>
+                                  ) : (
+                                    <div
+                                      className={`${styles.chatCallout} ${
+                                        turn.checkpointApproved ? styles.chatCalloutReady : ""
+                                      }`}
+                                    >
+                                      <div className={styles.chatCalloutHeader}>
+                                        <strong>
+                                          <ShieldAlert size={16} aria-hidden="true" />
+                                          {turn.checkpointApproved
+                                            ? "Human-in-the-Loop Tools Approved"
+                                            : "Tools requiring Human-in-the-Loop"}
+                                        </strong>
+                                      </div>
+                                      <ul className={styles.checkList}>
+                                        {turnHitlTools.map((tool) => (
+                                          <li key={tool.name}>
+                                            <ShieldAlert size={14} aria-hidden="true" />
+                                            <span>
+                                              <code>@{tool.name}</code> ({tool.source}) —{" "}
+                                              {tool.hitl_reason ?? "Requires explicit founder confirmation."}
+                                            </span>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                      {!turn.checkpointApproved && canApprove && (
+                                        <div className={styles.hitlBtnRow}>
+                                          <button
+                                            type="button"
+                                            className="button button-primary"
+                                            disabled={busy}
+                                            onClick={() =>
+                                              void executeDiscovery(
+                                                turn.payload,
+                                                "agent",
+                                                true,
+                                                turn.id,
+                                                turn.selectedTools
+                                              )
+                                            }
+                                          >
+                                            Approve &amp; re-run with confirmation
+                                            <ArrowUpRight size={15} aria-hidden="true" />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            className={styles.declineBtn}
+                                            disabled={busy}
+                                            onClick={() =>
+                                              declineTurn(
+                                                turn.id,
+                                                "HITL confirmation declined for this run."
+                                              )
+                                            }
+                                          >
+                                            <XCircle size={15} aria-hidden="true" />
+                                            Decline
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+                                  ))}
+
+                                <button
+                                  type="button"
+                                  className={`${styles.inlineArtifactCard} ${isTurnSelected ? styles.inlineArtifactCardActive : ""}`}
+                                  onClick={() => {
+                                    setSelectedTurnId(turn.id);
+                                    setArtifactOpen(true);
+                                  }}
+                                >
+                                  <div className={styles.inlineArtifactLeft}>
+                                    <span className={styles.inlineArtifactIcon}>
+                                      <Cpu size={18} aria-hidden="true" />
+                                    </span>
+                                    <div className={styles.inlineArtifactText}>
+                                      <strong>{aRes.agent_name} Execution Artifact</strong>
+                                      <span>
+                                        {aRes.skills_loaded.length} skills · {aRes.traces.length} MCP/native
+                                        tool calls
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <span className={styles.inlineArtifactPill}>
+                                    {isTurnSelected ? "Viewing" : "Inspect trace"}
+                                  </span>
+                                </button>
+                              </>
+                            )}
+
+                            {/* Direct Puter.js Conversational Chat Turn */}
+                            {turn.mode === "chat" && !pRes && !aRes && turn.hitlState !== "pending" && turn.hitlState !== "declined" && (
+                              <div className={styles.narrativeBlock}>
+                                {turn.llmReply ? (
+                                  <>
+                                    <FormattedProse text={turn.llmReply} />
+                                    {renderLlmFooter(turn, "chat")}
+                                  </>
+                                ) : (
+                                  <p style={{ color: "var(--muted)" }}>Thinking with Puter.js...</p>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Save Response to Vault Actions */}
+                            {(pRes || aRes || turn.llmReply) && (
+                              <div className={styles.turnActionsRow}>
+                                <button
+                                  type="button"
+                                  className={isSaved ? styles.vaultBtnSaved : styles.vaultBtn}
+                                  onClick={() => saveTurnToVault(turn)}
+                                >
+                                  {isSaved ? (
+                                    <>
+                                      <BookmarkCheck size={14} aria-hidden="true" />
+                                      <span>Saved to Vault</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <BookmarkPlus size={14} aria-hidden="true" />
+                                      <span>Save to Vault</span>
+                                    </>
+                                  )}
+                                </button>
+                                {isSaved && (
+                                  <Link href="/vault" className={styles.vaultInlineLink}>
+                                    Open Vault →
+                                  </Link>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {running && (
+                    <div className={styles.assistantTurn}>
+                      <span className={styles.assistantAvatar} aria-hidden="true">
+                        <Compass size={16} />
+                      </span>
+                      <div className={styles.assistantBody}>
+                        <div className={styles.progress} role="status">
+                          <LoaderCircle size={18} aria-hidden="true" />
+                          <div>
+                            <strong>
+                              {running === "memo"
+                                ? "Generating Founder Decision Memo"
+                                : running === "agent"
+                                  ? "Executing live MCP ReAct agent loop"
+                                  : running === "llm"
+                                    ? "Thinking & writing conversational reply with Puter.js"
+                                    : "Running 13-agent opportunity pipeline"}
+                            </strong>
+                            <p style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
+                              {running === "memo"
+                                ? "Recording checkpoint approval and unlocking first validation experiment."
+                                : running === "agent"
+                                  ? "Loading SKILL.md playbooks and invoking selected tools..."
+                                  : running === "llm"
+                                    ? "Synthesizing grounded obstacles, Hormozi offers, and next steps..."
+                                    : "Triangulating buyer evidence, building dual graph, and scoring Hormozi offers..."}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {pipelineError && (
+                    <div role="alert" className={styles.error}>
+                      <AlertCircle size={16} />
+                      <span>{pipelineError}</span>
+                    </div>
+                  )}
+
+                  <div ref={threadEndRef} />
+                </div>
+              </div>
+
+              {/* Sticky Bottom Composer */}
+              <div className={styles.dockedComposerWrap}>
+                <div className={styles.dockedComposerInner}>{renderComposer(true)}</div>
+              </div>
+            </div>
+          )}
+        </main>
+
+        {/* Right Split Artifact Pane */}
+        {showArtifactPane && activeTurn && (
+          <ArtifactPanel
+            mode={activeTurn.mode === "agent" ? "agent" : "pipeline"}
+            result={activeTurn.pipelineResult}
+            agentResult={activeTurn.agentResult}
+            category={readable(activeTurn.payload.category)}
+            busy={busy}
+            canApprove={canApprove}
+            isSavedInVault={activeTurnSaved}
+            activeTab={artifactTab}
+            activeAgentTab={agentArtifactTab}
+            onTabChange={setArtifactTab}
+            onAgentTabChange={setAgentArtifactTab}
+            onApprove={() =>
+              void executeDiscovery(
+                activeTurn.payload,
+                "pipeline",
+                true,
+                activeTurn.id,
+                activeTurn.selectedTools
+              )
+            }
+            onDecline={() =>
+              declineTurn(
+                activeTurn.id,
+                "Human checkpoint declined — Founder Decision Memo remains locked."
+              )
+            }
+            onSaveToVault={() => saveTurnToVault(activeTurn)}
+            onEdit={() => {
+              setProfile(activeTurn.payload);
+              setSelectedTools(activeTurn.selectedTools ?? []);
+              setArtifactOpen(false);
+            }}
+            onClose={() => setArtifactOpen(false)}
+          />
+        )}
+      </div>
+
+      {/* Skills & MCP Connectors Modal */}
+      {connectorsOpen && (
+        <div
+          className={styles.modalBackdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="connectors-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setConnectorsOpen(false);
+          }}
+        >
+          <div className={styles.modalCard}>
+            <div className={styles.modalHeader}>
+              <h2 id="connectors-title">Loaded SKILL.md Playbooks &amp; MCP Tools</h2>
+              <button
+                type="button"
+                className={styles.iconButton}
+                onClick={() => setConnectorsOpen(false)}
+                aria-label="Close skills and tools modal"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className={styles.modalBody}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+                <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
+                  {skillsList.length} skills · {toolsList.length} tools ({hitlToolsCatalog.length} HITL ·{" "}
+                  {mcpAttached ? "with live MCP" : "native registry"})
+                </span>
+                {!mcpAttached && (
+                  <button
+                    type="button"
+                    className="button button-outline"
+                    style={{ minHeight: "32px", fontSize: "0.79rem" }}
+                    disabled={connectorsBusy}
+                    onClick={() => void loadConnectors(true)}
+                  >
+                    Attach live MCP server
+                  </button>
+                )}
+              </div>
+
+              {connectorsBusy ? (
+                <div className={styles.progress}>
+                  <LoaderCircle size={16} />
+                  <span>Inspecting skills and MCP registry...</span>
+                </div>
+              ) : (
+                <>
+                  <div style={{ display: "grid", gap: "8px" }}>
+                    <strong style={{ fontSize: "0.8rem", textTransform: "uppercase", color: "var(--muted)" }}>
+                      Skills (.agents/skills/*/SKILL.md)
+                    </strong>
+                    {skillsList.map((skill) => (
+                      <div key={skill.name} className={styles.connectorItem}>
+                        <div className={styles.connectorTop}>
+                          <strong>{skill.name}</strong>
+                          <span className={styles.connectorSource}>SKILL.md</span>
+                        </div>
+                        <p>{skill.description}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div style={{ display: "grid", gap: "8px" }}>
+                    <strong style={{ fontSize: "0.8rem", textTransform: "uppercase", color: "var(--muted)" }}>
+                      Registered Tools (Type @ in chat to load)
+                    </strong>
+                    {toolsList.map((tool) => (
+                      <div key={`${tool.source}-${tool.name}`} className={styles.connectorItem}>
+                        <div className={styles.connectorTop}>
+                          <strong>@{tool.name}</strong>
+                          <div style={{ display: "flex", gap: "5px", alignItems: "center" }}>
+                            {tool.requires_human_in_the_loop && (
+                              <span className={styles.hitlBadge}>
+                                <ShieldAlert size={11} aria-hidden="true" />
+                                HITL
+                              </span>
+                            )}
+                            <span className={styles.connectorSource}>{tool.source}</span>
+                          </div>
+                        </div>
+                        <p>{tool.description}</p>
+                        {tool.requires_human_in_the_loop && tool.hitl_reason && (
+                          <p style={{ color: "#843d22", marginTop: "4px", fontSize: "0.77rem" }}>
+                            <strong>Human-in-the-Loop:</strong> {tool.hitl_reason}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Agent-Beacon Cross-Harness Telemetry & Memory Modal */}
+      {beaconOpen && (
+        <div
+          className={styles.modalBackdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="beacon-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setBeaconOpen(false);
+          }}
+        >
+          <div className={styles.modalCard}>
+            <div className={styles.modalHeader}>
+              <h2 id="beacon-title">Harness Router &amp; Agent-Beacon Telemetry</h2>
+              <button
+                type="button"
+                className={styles.iconButton}
+                onClick={() => setBeaconOpen(false)}
+                aria-label="Close telemetry modal"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className={styles.modalBody}>
+              {beaconBusy ? (
+                <div className={styles.progress}>
+                  <LoaderCircle size={16} />
+                  <span>Loading cross-harness telemetry &amp; distilled insights...</span>
+                </div>
+              ) : (
+                <>
+                  <div style={{ display: "grid", gap: "8px" }}>
+                    <strong style={{ fontSize: "0.8rem", textTransform: "uppercase", color: "var(--muted)" }}>
+                      Distilled Cross-Harness Insights ({beaconInsights.length})
+                    </strong>
+                    {beaconInsights.length === 0 ? (
+                      <p className={styles.recentsEmpty}>No Beacon insights recorded yet. Run any prompt to log telemetry.</p>
+                    ) : (
+                      beaconInsights.map((insight, idx) => (
+                        <div key={idx} className={styles.connectorItem}>
+                          <p>{insight}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div style={{ display: "grid", gap: "8px" }}>
+                    <strong style={{ fontSize: "0.8rem", textTransform: "uppercase", color: "var(--muted)" }}>
+                      Recent UHP Harness Traces ({beaconEntries.length})
+                    </strong>
+                    {beaconEntries.map((entry) => (
+                      <div key={`${entry.session_id}-${entry.turn_id}-${entry.timestamp}`} className={styles.connectorItem}>
+                        <div className={styles.connectorTop}>
+                          <strong>
+                            {entry.harness} · {entry.intent}
+                          </strong>
+                          <span className={styles.connectorSource}>
+                            {entry.outcome_status} ({entry.latency_ms}ms)
+                          </span>
+                        </div>
+                        <p>{entry.distilled_pattern}</p>
+                        {entry.tools_invoked.length > 0 && (
+                          <p style={{ fontSize: "0.75rem", color: "var(--muted)", marginTop: "4px" }}>
+                            Tools: {entry.tools_invoked.map((t) => `@${t}`).join(", ")}
+                            {entry.hitl_decision ? ` · HITL: ${entry.hitl_decision}` : ""}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

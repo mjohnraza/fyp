@@ -13,6 +13,9 @@ from src.agentic_os.runtime.skill_agents import (
 )
 
 
+from src.agentic_os.agents.image_generator import OfferVisualGeneratorAgent
+
+
 def test_skill_loader_discovers_all_skills():
     loader = SkillLoader()
     skills = loader.list_skills()
@@ -153,3 +156,55 @@ def test_agent_api_endpoints():
     data = r_run.json()
     assert data["status"] in ("COMPLETED", "EARLY_EXIT")
     assert "generate_founder_decision_memo" in data["collected_outputs"]
+
+
+def test_generate_image_tool_hitl_and_endpoint():
+    visual = OfferVisualGeneratorAgent().generate(
+        category="WORKFLOW_AUTOMATION",
+        skills_text="python, fastapi, n8n, docker",
+        bio="Senior backend automation architect",
+        founder_name="Ahmed",
+    )
+    assert visual.image_data_url.startswith("data:image/png;base64,")
+    assert len(visual.image_data_url) > 500
+    assert visual.offer_title
+    assert visual.prompt_used
+
+    registry = ToolRegistry(attach_mcp=True)
+    try:
+        img_tool = registry.get_tool("generate_image")
+        assert img_tool is not None
+        assert img_tool.requires_human_in_the_loop is True
+        assert img_tool.hitl_reason
+    finally:
+        registry.close()
+
+    client = TestClient(app)
+    r_tools = client.get("/api/v1/agent/tools?attach_mcp=true")
+    assert r_tools.status_code == 200
+    hitl_names = {t["name"] for t in r_tools.json() if t.get("requires_human_in_the_loop")}
+    assert {"generate_image", "generate_product_suite", "generate_founder_decision_memo"}.issubset(hitl_names)
+
+    token = client.post(
+        "/api/v1/auth/token",
+        data={"username": "ahmed@nu.edu.pk", "password": "founder123"},
+    ).json()["access_token"]
+
+    r_img = client.post(
+        "/api/v1/agent/run?use_llm=false&attach_mcp=true",
+        json={
+            "founder_name": "Ahmed",
+            "bio": "Backend automation engineer",
+            "skills_text": "python, fastapi, webhooks",
+            "category": "WORKFLOW_AUTOMATION",
+            "available_hours": 15.0,
+            "budget_usd": 500.0,
+            "confirm_checkpoint": True,
+            "selected_tools": ["generate_image"],
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert r_img.status_code == 200
+    out = r_img.json()["collected_outputs"]
+    assert "generate_image" in out
+    assert out["generate_image"]["image_data_url"].startswith("data:image/png;base64,")

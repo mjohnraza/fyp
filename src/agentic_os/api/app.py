@@ -13,6 +13,11 @@ from src.agentic_os.runtime.skill_loader import SkillLoader
 from src.agentic_os.runtime.tool_registry import ToolRegistry
 from src.agentic_os.runtime.skill_agents import OpportunityCoordinatorAgent
 from src.agentic_os.auth import auth_router, get_current_user, PublicUser
+from src.agentic_os.harness import (
+    HarnessReplyUpdateRequest,
+    HarnessRunRequest,
+    UnifiedHarnessRouter,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +30,7 @@ app = FastAPI(
 app.include_router(auth_router)
 
 orchestrator = MasterOrchestrator()
+harness_router_engine = UnifiedHarnessRouter(orchestrator=orchestrator)
 
 
 class PipelineRunRequest(BaseModel):
@@ -37,6 +43,7 @@ class PipelineRunRequest(BaseModel):
     time_horizon_months: int = Field(6, ge=1, le=60)
     confirm_checkpoint: bool = Field(False, description="Must be explicitly True to unlock Founder Decision Memo")
     stop_on_early_exit: bool = False
+    selected_tools: Optional[List[str]] = None
 
 
 @app.get("/health")
@@ -114,8 +121,10 @@ def run_skill_mcp_agent_loop(
     req: PipelineRunRequest,
     use_llm: bool = False,
     attach_mcp: bool = True,
-    _current_user: PublicUser = Security(get_current_user, scopes=["agent:run"]),
+    current_user: PublicUser = Security(get_current_user, scopes=["agent:run"]),
 ):
+    if req.confirm_checkpoint and "memo:approve" not in current_user.scopes:
+        raise HTTPException(status_code=403, detail="Missing 'memo:approve' scope to approve human-in-the-loop tools.")
     try:
         coordinator = OpportunityCoordinatorAgent(attach_mcp=attach_mcp, use_llm=use_llm)
         exec_result = coordinator.run(
@@ -123,12 +132,81 @@ def run_skill_mcp_agent_loop(
             skills_text=req.skills_text,
             category=req.category.value,
             available_hours=req.available_hours,
-            budget_usd=req.budget_usd
+            budget_usd=req.budget_usd,
+            confirm_checkpoint=req.confirm_checkpoint,
+            selected_tools=req.selected_tools,
+            bio=req.bio,
         )
         return exec_result.model_dump()
     except Exception:
         logger.exception("Unhandled error during agent loop execution")
         raise HTTPException(status_code=500, detail="Internal agent execution error. Check server logs.")
+
+
+@app.post("/api/v1/harness/run")
+def run_unified_harness(
+    req: HarnessRunRequest,
+    current_user: PublicUser = Security(get_current_user, scopes=["pipeline:run"]),
+):
+    try:
+        can_approve = "memo:approve" in current_user.scopes
+        response = harness_router_engine.run(req, user_id=current_user.user_id, can_approve_hitl=can_approve)
+        return response.model_dump()
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except Exception:
+        logger.exception("Unhandled error during unified harness execution")
+        raise HTTPException(status_code=500, detail="Internal harness error. Check server logs.")
+
+
+@app.get("/api/v1/harness/sessions")
+def list_harness_sessions(
+    limit: int = 20,
+    current_user: PublicUser = Security(get_current_user, scopes=["pipeline:run"]),
+):
+    return harness_router_engine.store.list_sessions_with_turns(user_id=current_user.user_id, limit=limit)
+
+
+@app.post("/api/v1/harness/sessions/{session_id}/turns/{turn_id}/reply")
+def save_harness_turn_reply(
+    session_id: str,
+    turn_id: str,
+    req: HarnessReplyUpdateRequest,
+    current_user: PublicUser = Security(get_current_user, scopes=["pipeline:run"]),
+):
+    updated = harness_router_engine.store.update_turn_reply(
+        session_id=session_id,
+        turn_id=turn_id,
+        user_id=current_user.user_id,
+        assistant_reply=req.assistant_reply,
+        llm_model=req.llm_model,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Harness turn not found.")
+    return {"saved": True, "session_id": session_id, "turn_id": turn_id}
+
+
+@app.delete("/api/v1/harness/sessions/{session_id}")
+def delete_harness_session(
+    session_id: str,
+    current_user: PublicUser = Security(get_current_user, scopes=["pipeline:run"]),
+):
+    deleted = harness_router_engine.store.delete_session(session_id=session_id, user_id=current_user.user_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Harness session not found.")
+    return {"deleted": True, "session_id": session_id}
+
+
+@app.get("/api/v1/harness/beacon")
+def list_harness_beacon(
+    limit: int = 25,
+    current_user: PublicUser = Security(get_current_user, scopes=["pipeline:run"]),
+):
+    entries = harness_router_engine.beacon.list_recent(user_id=current_user.user_id, limit=limit)
+    return {
+        "entries": [e.model_dump() for e in entries],
+        "insights": harness_router_engine.beacon.query_insights(user_id=current_user.user_id, limit=6),
+    }
 
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent.parent

@@ -9,6 +9,8 @@ wheels/
 # Virtual environments
 .venv
 
-# Local authentication data
+# Local authentication and runtime harness data
 .data/
+generated_assets/
+frontend/AGENTS.md
 .env

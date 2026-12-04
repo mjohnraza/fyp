@@ -12,6 +12,7 @@ from src.agentic_os.extraction.obstacle_chain import BuyerObstacleChainExtractor
 from src.agentic_os.graph.dual_graph import DualGraphTranslationLayer
 from src.agentic_os.agents.offer_diagnosis import OfferDiagnosisAgent
 from src.agentic_os.agents.product_suite import ProductSuiteGenerationAgent
+from src.agentic_os.agents.image_generator import OfferVisualGeneratorAgent
 from src.agentic_os.orchestrator.pipeline import MasterOrchestrator
 
 TOOLS = [
@@ -101,6 +102,21 @@ TOOLS = [
             },
             "required": ["founder_name", "skills_text"]
         }
+    },
+    {
+        "name": "generate_image",
+        "description": "Generate an offer & skills visual concept image using small Hugging Face models (SmolLM-135M + BK-SDM-Tiny / concept renderer).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "founder_name": {"type": "string"},
+                "bio": {"type": "string"},
+                "skills_text": {"type": "string"},
+                "category": {"type": "string", "default": "WORKFLOW_AUTOMATION"},
+                "prompt_override": {"type": "string"}
+            },
+            "required": ["category", "skills_text"]
+        }
     }
 ]
 
@@ -179,6 +195,17 @@ def handle_tool_call(name: str, arguments: Dict[str, Any]) -> Any:
             "human_checkpoint": result["human_checkpoint"].model_dump() if result.get("human_checkpoint") else None,
             "founder_decision_memo": memo_obj.model_dump() if memo_obj else None
         }
+
+    elif name == "generate_image":
+        visual_agent = OfferVisualGeneratorAgent()
+        res = visual_agent.generate(
+            founder_name=arguments.get("founder_name", "Founder"),
+            bio=arguments.get("bio", "Software engineer"),
+            skills_text=arguments.get("skills_text", "python, fastapi, n8n"),
+            category=arguments.get("category", "WORKFLOW_AUTOMATION"),
+            prompt_override=arguments.get("prompt_override"),
+        )
+        return res.model_dump()
 
     else:
         raise ValueError(f"Unknown tool: {name}")

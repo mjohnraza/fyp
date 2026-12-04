@@ -15,10 +15,11 @@ const productLinks = [
 ];
 
 const resourceLinks = [
-  { href: "/learning", title: "Learning module", text: "Read the full lesson" },
+  { href: "/learning/tracing-business-problems", title: "Tracing Business Problems", text: "Map friction to human needs" },
+  { href: "/learning/path-to-millionaire", title: "Path to Millionaire", text: "$1M compounding assets" },
+  { href: "/learning/path-to-billionaire", title: "Path to Billionaire", text: "Power-law & platforms" },
+  { href: "/vault", title: "Opportunity Vault", text: "Saved chats, memos & notes" },
   { href: "/learning#recall", title: "Flashcards & timer", text: "Practice active recall" },
-  { href: "/learning#journal", title: "Journal exercise", text: "Apply the framework" },
-  { href: "#faq", title: "FAQ", text: "Prepare for your first run" },
 ];
 
 const navGroups = [

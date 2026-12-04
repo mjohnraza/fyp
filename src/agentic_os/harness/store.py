@@ -1,0 +1,244 @@
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+from contextlib import closing, contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+
+def _default_harness_db_path() -> Path:
+    custom = os.environ.get("AGENTIC_OS_HARNESS_DB")
+    if custom:
+        return Path(custom)
+    root = Path(__file__).resolve().parent.parent.parent.parent
+    return root / ".data" / "harness.sqlite3"
+
+
+class HarnessStore:
+    """InsForge-inspired SQLite state, session, turn, and artifact persistence store."""
+
+    def __init__(self, path: Optional[Path] = None):
+        self.path = path or _default_harness_db_path()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.connect() as db:
+            db.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS harness_sessions (
+                    session_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    skills_context TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_harness_sessions_user ON harness_sessions(user_id, updated_at DESC);
+
+                CREATE TABLE IF NOT EXISTS harness_turns (
+                    turn_id TEXT PRIMARY KEY,
+                    session_id TEXT NOT NULL REFERENCES harness_sessions(session_id) ON DELETE CASCADE,
+                    user_id TEXT NOT NULL,
+                    user_message TEXT NOT NULL,
+                    selected_harness TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    routing_json TEXT NOT NULL,
+                    selected_tools_json TEXT NOT NULL,
+                    hitl_decision TEXT,
+                    pipeline_json TEXT,
+                    agent_json TEXT,
+                    assistant_reply TEXT NOT NULL DEFAULT '',
+                    llm_model TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_harness_turns_session ON harness_turns(session_id, created_at ASC);
+                """
+            )
+
+    @contextmanager
+    def connect(self):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys = ON")
+            yield db
+
+    def upsert_session(
+        self,
+        session_id: str,
+        user_id: str,
+        title: str,
+        category: str,
+        skills_context: str = "",
+    ) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        with self.connect() as db:
+            existing = db.execute(
+                "SELECT session_id, skills_context FROM harness_sessions WHERE session_id = ?",
+                (session_id,),
+            ).fetchone()
+            if existing:
+                new_skills = skills_context or existing["skills_context"]
+                db.execute(
+                    """UPDATE harness_sessions
+                       SET title = ?, category = ?, skills_context = ?, updated_at = ?
+                       WHERE session_id = ? AND user_id = ?""",
+                    (title, category, new_skills, now, session_id, user_id),
+                )
+            else:
+                db.execute(
+                    """INSERT INTO harness_sessions
+                       (session_id, user_id, title, category, skills_context, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (session_id, user_id, title, category, skills_context, now, now),
+                )
+
+    def get_session(self, session_id: str, user_id: str) -> Optional[Dict[str, Any]]:
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT * FROM harness_sessions WHERE session_id = ? AND user_id = ?",
+                (session_id, user_id),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def upsert_turn(
+        self,
+        turn_id: str,
+        session_id: str,
+        user_id: str,
+        user_message: str,
+        selected_harness: str,
+        status: str,
+        routing: Dict[str, Any],
+        selected_tools: List[str],
+        hitl_decision: Optional[str] = None,
+        pipeline_result: Optional[Dict[str, Any]] = None,
+        agent_result: Optional[Dict[str, Any]] = None,
+        assistant_reply: str = "",
+        llm_model: str = "",
+    ) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        with self.connect() as db:
+            existing = db.execute(
+                "SELECT assistant_reply, llm_model FROM harness_turns WHERE turn_id = ? AND user_id = ?",
+                (turn_id, user_id),
+            ).fetchone()
+            if existing:
+                db.execute(
+                    """UPDATE harness_turns
+                       SET selected_harness = ?, status = ?, routing_json = ?, selected_tools_json = ?,
+                           hitl_decision = ?, pipeline_json = ?, agent_json = ?,
+                           assistant_reply = CASE WHEN ? != '' THEN ? ELSE assistant_reply END,
+                           llm_model = CASE WHEN ? != '' THEN ? ELSE llm_model END,
+                           updated_at = ?
+                       WHERE turn_id = ? AND user_id = ?""",
+                    (
+                        selected_harness,
+                        status,
+                        json.dumps(routing),
+                        json.dumps(selected_tools),
+                        hitl_decision,
+                        json.dumps(pipeline_result) if pipeline_result is not None else None,
+                        json.dumps(agent_result) if agent_result is not None else None,
+                        assistant_reply,
+                        assistant_reply,
+                        llm_model,
+                        llm_model,
+                        now,
+                        turn_id,
+                        user_id,
+                    ),
+                )
+            else:
+                db.execute(
+                    """INSERT INTO harness_turns
+                       (turn_id, session_id, user_id, user_message, selected_harness, status,
+                        routing_json, selected_tools_json, hitl_decision, pipeline_json,
+                        agent_json, assistant_reply, llm_model, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        turn_id,
+                        session_id,
+                        user_id,
+                        user_message,
+                        selected_harness,
+                        status,
+                        json.dumps(routing),
+                        json.dumps(selected_tools),
+                        hitl_decision,
+                        json.dumps(pipeline_result) if pipeline_result is not None else None,
+                        json.dumps(agent_result) if agent_result is not None else None,
+                        assistant_reply,
+                        llm_model,
+                        now,
+                        now,
+                    ),
+                )
+
+    def update_turn_reply(self, session_id: str, turn_id: str, user_id: str, assistant_reply: str, llm_model: str) -> bool:
+        now = datetime.now(timezone.utc).isoformat()
+        with self.connect() as db:
+            cur = db.execute(
+                """UPDATE harness_turns
+                   SET assistant_reply = ?, llm_model = ?, updated_at = ?
+                   WHERE session_id = ? AND turn_id = ? AND user_id = ?""",
+                (assistant_reply, llm_model, now, session_id, turn_id, user_id),
+            )
+            return cur.rowcount > 0
+
+    def list_sessions_with_turns(self, user_id: str, limit: int = 20) -> List[Dict[str, Any]]:
+        with self.connect() as db:
+            sess_rows = db.execute(
+                """SELECT * FROM harness_sessions
+                   WHERE user_id = ?
+                   ORDER BY updated_at DESC
+                   LIMIT ?""",
+                (user_id, limit),
+            ).fetchall()
+            out: List[Dict[str, Any]] = []
+            for s in sess_rows:
+                turn_rows = db.execute(
+                    """SELECT * FROM harness_turns
+                       WHERE session_id = ? AND user_id = ?
+                       ORDER BY created_at ASC""",
+                    (s["session_id"], user_id),
+                ).fetchall()
+                turns = []
+                for t in turn_rows:
+                    turns.append(
+                        {
+                            "turn_id": t["turn_id"],
+                            "user_message": t["user_message"],
+                            "selected_harness": t["selected_harness"],
+                            "status": t["status"],
+                            "routing": json.loads(t["routing_json"]),
+                            "selected_tools": json.loads(t["selected_tools_json"]),
+                            "hitl_decision": t["hitl_decision"],
+                            "pipeline_result": json.loads(t["pipeline_json"]) if t["pipeline_json"] else None,
+                            "agent_result": json.loads(t["agent_json"]) if t["agent_json"] else None,
+                            "assistant_reply": t["assistant_reply"],
+                            "llm_model": t["llm_model"],
+                            "created_at": t["created_at"],
+                        }
+                    )
+                out.append(
+                    {
+                        "session_id": s["session_id"],
+                        "title": s["title"],
+                        "category": s["category"],
+                        "skills_context": s["skills_context"],
+                        "updated_at": s["updated_at"],
+                        "turns": turns,
+                    }
+                )
+            return out
+
+    def delete_session(self, session_id: str, user_id: str) -> bool:
+        with self.connect() as db:
+            cur = db.execute(
+                "DELETE FROM harness_sessions WHERE session_id = ? AND user_id = ?",
+                (session_id, user_id),
+            )
+            return cur.rowcount > 0
