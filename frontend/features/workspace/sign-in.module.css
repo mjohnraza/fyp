@@ -256,3 +256,30 @@
   .provider, .submit, .submit svg { transition: none; }
   .submit:focus-visible svg, .submit:hover:not(:disabled) svg { transform: none; }
 }
+
+:global(html[data-theme="dark"]) .screen {
+  background: #121010;
+}
+
+:global(html[data-theme="dark"]) .frame {
+  background: #1a1615;
+  border-color: #362c28;
+  box-shadow: 0 18px 52px rgb(0 0 0 / 0.45);
+}
+
+:global(html[data-theme="dark"]) .provider,
+:global(html[data-theme="dark"]) .field input {
+  background: #221c1a;
+  border-color: #3d322e;
+  color: #f3ebe7;
+}
+
+:global(html[data-theme="dark"]) .provider:hover:not(:disabled) {
+  background: #2d2320;
+  border-color: #d97b62;
+}
+
+:global(html[data-theme="dark"]) .submit {
+  background: #e57e63;
+  color: #160e0c;
+}

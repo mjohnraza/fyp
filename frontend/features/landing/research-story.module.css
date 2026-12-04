@@ -84,3 +84,35 @@
 @media (max-width: 515px) {
   .sourceList { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+:global(html[data-theme="dark"]) .sourceStrip,
+:global(html[data-theme="dark"]) .story,
+:global(html[data-theme="dark"]) .guide {
+  background: #141110;
+  border-color: #2f2623;
+  color: #f3ebe7;
+}
+
+:global(html[data-theme="dark"]) .sourceList li,
+:global(html[data-theme="dark"]) .document,
+:global(html[data-theme="dark"]) .guideCard,
+:global(html[data-theme="dark"]) .findings li,
+:global(html[data-theme="dark"]) .scope > div {
+  background: #1e1918;
+  border-color: #362c28;
+  color: #f3ebe7;
+}
+
+:global(html[data-theme="dark"]) .art,
+:global(html[data-theme="dark"]) .pilotArt,
+:global(html[data-theme="dark"]) .insight,
+:global(html[data-theme="dark"]) .documentIcon {
+  background: #281d1a;
+  border-color: #46312a;
+}
+
+:global(html[data-theme="dark"]) .findings p,
+:global(html[data-theme="dark"]) .insight p,
+:global(html[data-theme="dark"]) .scope dt {
+  color: #cbbdb6;
+}

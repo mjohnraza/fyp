@@ -101,3 +101,22 @@ export function ShinyHeart({ size = 15 }: { size?: number }) {
     </svg>
   );
 }
+
+export function ColorHouse({ size = 15 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="colorHouseSvg"
+      style={{ flex: "none", display: "inline-block" }}
+    >
+      <path d="M4 11.5h16v9.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9.5z" fill="#ffe4c4" stroke="#d49b6a" strokeWidth="1.2" />
+      <path d="M2 12L12 3l10 9h-2.5L12 5.3 4.5 12H2z" fill="#e2583e" stroke="#b83a24" strokeWidth="1" strokeLinejoin="round" />
+      <rect x="9.5" y="14.5" width="5" height="7.5" rx="1" fill="#8f4c2c" />
+      <rect x="6" y="14" width="2.5" height="2.8" rx="0.5" fill="#7ec8f8" stroke="#4f95c4" strokeWidth="0.7" />
+      <rect x="15.5" y="14" width="2.5" height="2.8" rx="0.5" fill="#7ec8f8" stroke="#4f95c4" strokeWidth="0.7" />
+    </svg>
+  );
+}

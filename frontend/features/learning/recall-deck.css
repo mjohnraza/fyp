@@ -10,3 +10,22 @@
 .recall-dots span { width: 7px; height: 7px; border-radius: 50%; background: #dfd2cb; }
 .recall-dots span[data-seen="true"] { background: #bd8a7e; }
 .recall-dots span[data-current="true"] { background: #763944; }
+
+html[data-theme="dark"] .recall-deck {
+  background: #1b1514;
+  border-color: #382c28;
+}
+
+html[data-theme="dark"] .recall-card {
+  background: #231b19;
+  border-color: #3f322e;
+  color: #f3ebe7;
+}
+
+html[data-theme="dark"] .recall-dots span {
+  background: #463732;
+}
+
+html[data-theme="dark"] .recall-dots span[data-current="true"] {
+  background: #f08a72;
+}

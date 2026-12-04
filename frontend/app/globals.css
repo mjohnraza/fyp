@@ -619,3 +619,62 @@ html[data-theme="dark"] .field select {
   border-color: #3a302c;
   color: #f3ebe7;
 }
+
+html[data-theme="dark"] .nav-trigger:hover,
+html[data-theme="dark"] .nav-trigger[aria-expanded="true"] {
+  background: #261e1c;
+  color: #ffdcd1;
+}
+
+html[data-theme="dark"] .nav-section-link::before {
+  background: #2a201d;
+}
+
+html[data-theme="dark"] .nav-topic,
+html[data-theme="dark"] .nav-panel .nav-panel-link {
+  color: #f0e6e1;
+}
+
+html[data-theme="dark"] .nav-topic small,
+html[data-theme="dark"] .nav-panel-link small {
+  color: #b5a69f;
+}
+
+html[data-theme="dark"] .nav-topic[aria-pressed="true"] {
+  background: #2c211e;
+  border-color: #4a3731;
+}
+
+html[data-theme="dark"] .workflow-showcase,
+html[data-theme="dark"] .workflow-canvas {
+  background: #1a1514;
+  border-color: #362c28;
+}
+
+html[data-theme="dark"] .workflow-document,
+html[data-theme="dark"] .founder-path-grid article {
+  background: #211a18;
+  border-color: #3a2f2b;
+  color: #f3ebe7;
+}
+
+html[data-theme="dark"] .workflow-document-top span,
+html[data-theme="dark"] .workflow-selection {
+  background: #2d221f;
+  border-color: #4a3731;
+  color: #f0d7ce;
+}
+
+html[data-theme="dark"] .workflow-control:hover {
+  background: #261e1c;
+}
+
+html[data-theme="dark"] .learning-preview {
+  background: radial-gradient(ellipse 60% 92% at 80% 110%, #4b241c, transparent 82%), #171312;
+  border-color: #322825;
+}
+
+html[data-theme="dark"] .button-light {
+  background: #e57e63;
+  color: #160e0c;
+}

@@ -226,3 +226,28 @@ html[data-theme="dark"] .learning-map li:hover {
   background: #2c211e;
   border-color: #d97b62;
 }
+
+html[data-theme="dark"] .learning-hero,
+html[data-theme="dark"] .lesson-layout {
+  background: #121010;
+  color: #f3ebe7;
+}
+
+html[data-theme="dark"] .study-timer,
+html[data-theme="dark"] .lesson-section .need,
+html[data-theme="dark"] .lesson-market {
+  background: #1c1817;
+  border-color: #362c28;
+  color: #f3ebe7;
+}
+
+html[data-theme="dark"] .need-num {
+  background: #332521;
+  color: #f5b3a0;
+}
+
+html[data-theme="dark"] .lesson-section blockquote {
+  background: #261b18;
+  border-left-color: #e27860;
+  color: #f0e4df;
+}

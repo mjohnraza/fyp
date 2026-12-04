@@ -6,7 +6,6 @@ import {
   ArrowUp,
   ArrowUpRight,
   AtSign,
-  BookOpen,
   Bot,
   Check,
   ChevronDown,
@@ -18,7 +17,6 @@ import {
   Eye,
   EyeOff,
   FileText,
-  Home,
   Image as ImageIcon,
   Layers,
   LoaderCircle,
@@ -38,7 +36,7 @@ import {
 } from "lucide-react";
 import { type ChangeEvent, type FormEvent, type KeyboardEvent, Fragment, useEffect, useRef, useState } from "react";
 import { Brand } from "../../components/site-shell";
-import { ShinyHeart, ThemeToggleButton } from "../../components/theme-toggle";
+import { ColorHouse, ShinyHeart, ThemeToggleButton } from "../../components/theme-toggle";
 import { fetchAllCustomers, syncCustomerToServer, type CustomerProfile } from "../customers/customers-store";
 import { loadVaultItems, upsertVaultItem, type VaultItem } from "../vault/vault-store";
 import ArtifactPanel, {
@@ -1844,11 +1842,11 @@ export default function Workspace() {
             {customersList.length > 0 && <span className={styles.sidebarBadge}>{customersList.length}</span>}
           </Link>
           <Link href="/learning" className={styles.sidebarNavLink}>
-            <BookOpen size={15} aria-hidden="true" />
+            <span aria-hidden="true">📓</span>
             <span>Learning module</span>
           </Link>
           <Link href="/" className={styles.sidebarNavLink}>
-            <Home size={15} aria-hidden="true" />
+            <ColorHouse size={15} />
             <span>Landing overview</span>
           </Link>
         </nav>

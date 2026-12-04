@@ -2456,3 +2456,177 @@
 :global(html[data-theme="dark"]) .recentsToggleBtn {
   color: #cbbdb6;
 }
+
+:global(html[data-theme="dark"]) .workspaceSplit,
+:global(html[data-theme="dark"]) .stage,
+:global(html[data-theme="dark"]) .emptyStage,
+:global(html[data-theme="dark"]) .threadArea,
+:global(html[data-theme="dark"]) .threadScroll,
+:global(html[data-theme="dark"]) .artifactBody,
+:global(html[data-theme="dark"]) .modalBody {
+  background: #121010;
+  color: #f3ebe7;
+}
+
+:global(html[data-theme="dark"]) .sessionTitle,
+:global(html[data-theme="dark"]) .greetingRow h1,
+:global(html[data-theme="dark"]) .narrativeBlock h3,
+:global(html[data-theme="dark"]) .inlineArtifactText strong,
+:global(html[data-theme="dark"]) .artifactTitleMeta strong,
+:global(html[data-theme="dark"]) .modalHeader h2,
+:global(html[data-theme="dark"]) .accountName,
+:global(html[data-theme="dark"]) .recentTitle,
+:global(html[data-theme="dark"]) .dimension strong,
+:global(html[data-theme="dark"]) .detail dd,
+:global(html[data-theme="dark"]) .sectionHeading h3 {
+  color: #f5ede9;
+}
+
+:global(html[data-theme="dark"]) .greetingRow p,
+:global(html[data-theme="dark"]) .inlineArtifactText span,
+:global(html[data-theme="dark"]) .artifactTitleMeta span,
+:global(html[data-theme="dark"]) .accountRole,
+:global(html[data-theme="dark"]) .recentMeta,
+:global(html[data-theme="dark"]) .recentsEmpty,
+:global(html[data-theme="dark"]) .mentionDesc,
+:global(html[data-theme="dark"]) .sectionHeading p,
+:global(html[data-theme="dark"]) .dimension span,
+:global(html[data-theme="dark"]) .detail dt {
+  color: #b5a69f;
+}
+
+:global(html[data-theme="dark"]) .topBarBtnActive {
+  background: #3d2a24;
+  border-color: #d97b62;
+  color: #ffdcd1;
+}
+
+:global(html[data-theme="dark"]) .recentItemActive {
+  background: #2b211e;
+}
+
+:global(html[data-theme="dark"]) .iconButton,
+:global(html[data-theme="dark"]) .signOutBtn {
+  color: #d6c8c1;
+}
+
+:global(html[data-theme="dark"]) .iconButton:hover,
+:global(html[data-theme="dark"]) .signOutBtn:hover {
+  background: #2b211e;
+  color: #ffdcd1;
+}
+
+:global(html[data-theme="dark"]) .loadedToolsBar,
+:global(html[data-theme="dark"]) .traceList,
+:global(html[data-theme="dark"]) .detail dl > div {
+  border-color: #2f2623;
+}
+
+:global(html[data-theme="dark"]) .loadedToolPill {
+  background: #261f1d;
+  border-color: #3d312d;
+  color: #f0e5e0;
+}
+
+:global(html[data-theme="dark"]) .loadedToolPillHitl,
+:global(html[data-theme="dark"]) .hitlComposerBanner,
+:global(html[data-theme="dark"]) .hitlBadge {
+  background: #33201b;
+  border-color: #6f3d30;
+  color: #ffbda9;
+}
+
+:global(html[data-theme="dark"]) .hitlComposerList,
+:global(html[data-theme="dark"]) .mentionHitlNote {
+  color: #e6b8a8;
+}
+
+:global(html[data-theme="dark"]) .chatCallout {
+  background: #221b19;
+  border-color: #46322b;
+  color: #f3ebe7;
+}
+
+:global(html[data-theme="dark"]) .chatCalloutReady,
+:global(html[data-theme="dark"]) .vaultBtnSaved {
+  background: #1a291c;
+  border-color: #2f5434;
+  color: #bde6c0;
+}
+
+:global(html[data-theme="dark"]) .chatCalloutDeclined,
+:global(html[data-theme="dark"]) .declineBtn {
+  background: #2e191f;
+  border-color: #63313f;
+  color: #ffc2d1;
+}
+
+:global(html[data-theme="dark"]) .progress {
+  background: #221c1a;
+  border-color: #3a2e2a;
+  color: #f3ebe7;
+}
+
+:global(html[data-theme="dark"]) .error {
+  background: #301a20;
+  border-color: #6b2f3f;
+  color: #ffc2d1;
+}
+
+:global(html[data-theme="dark"]) .traceBox summary,
+:global(html[data-theme="dark"]) .traceLogLine {
+  color: #d8cbc5;
+}
+
+:global(html[data-theme="dark"]) .traceLogLine code,
+:global(html[data-theme="dark"]) .narrativeProse code {
+  background: #2d211e;
+  color: #f5b3a0;
+}
+
+:global(html[data-theme="dark"]) .popoverField {
+  color: #d7c9c2;
+}
+
+:global(html[data-theme="dark"]) .popoverField input {
+  background: #141110;
+  border-color: #3a302c;
+  color: #f3ebe7;
+}
+
+:global(html[data-theme="dark"]) .artifactTab {
+  color: #b7a7a0;
+}
+
+:global(html[data-theme="dark"]) .artifactTabActive {
+  color: #ffdcd1;
+  border-bottom-color: #e57e63;
+}
+
+:global(html[data-theme="dark"]) .mentionTab {
+  color: #cbbdb6;
+}
+
+:global(html[data-theme="dark"]) .mentionTabActive {
+  background: #e57e63;
+  color: #160e0c;
+}
+
+:global(html[data-theme="dark"]) .mentionSourceTag,
+:global(html[data-theme="dark"]) .connectorSource,
+:global(html[data-theme="dark"]) .inlineArtifactPill {
+  background: #2d2320;
+  color: #f0cfc3;
+}
+
+:global(html[data-theme="dark"]) .inlineArtifactIcon,
+:global(html[data-theme="dark"]) .artifactIcon {
+  background: #36231e;
+  color: #f5a690;
+}
+
+:global(html[data-theme="dark"]) .greetingMark,
+:global(html[data-theme="dark"]) .assistantAvatar {
+  background: radial-gradient(circle at 30% 25%, #e58d74, #b54d38);
+  color: #160c0a;
+}
