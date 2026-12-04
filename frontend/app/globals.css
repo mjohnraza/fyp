@@ -465,3 +465,157 @@ h1, .section h2, .decision h2 { line-height: 1.02; letter-spacing: -.06em; }
   color: #8f3923;
   box-shadow: 0 8px 20px #7c384518;
 }
+
+/* Shiny filled heart glow & hover pop */
+.shinyHeartSvg {
+  filter: drop-shadow(0 1px 4px rgb(255 45 85 / 0.45));
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+}
+
+a:hover .shinyHeartSvg,
+button:hover .shinyHeartSvg {
+  transform: scale(1.16) translateY(-1px);
+  filter: drop-shadow(0 2px 8px rgb(255 45 85 / 0.65));
+}
+
+/* Full-app hoverable text & card highlights */
+@media (prefers-reduced-motion: no-preference) {
+  h1, h2, h3,
+  .hero-copy > p,
+  .section-intro,
+  .memo,
+  .memo li,
+  .faq details,
+  .workspace-panel {
+    transition:
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.22s ease,
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.18s ease;
+  }
+
+  .memo:hover,
+  .workspace-panel:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px #7c38451c;
+    border-color: #d3a697;
+  }
+
+  .memo li:hover,
+  .faq details:hover {
+    transform: translateY(-1.5px);
+    background-color: rgb(250 232 222 / 0.48);
+    border-radius: 8px;
+    padding-inline: 8px;
+  }
+
+  h1:hover, h2:hover, h3:hover {
+    color: #9e3d28;
+  }
+
+  .hero-copy > p:hover,
+  .section-intro:hover {
+    color: var(--text);
+  }
+}
+
+/* ---------- Light & Dark Theme System ---------- */
+html[data-theme="dark"] {
+  --bg: #121010;
+  --panel: #1c1817;
+  --border: #332a27;
+  --text: #f3ebe7;
+  --muted: #b5a69f;
+  --brand: #f3ebe7;
+  --accent: #4c2922;
+  --focus: #f18d76;
+  color-scheme: dark;
+}
+
+html[data-theme="dark"] body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+html[data-theme="dark"] .site-header {
+  background: rgb(18 16 16 / 0.84);
+  border-bottom-color: #2f2623;
+}
+
+html[data-theme="dark"] .landing .site-header[data-compact="true"] .nav-inner {
+  background: rgb(26 22 21 / 0.86);
+  border-color: #3a2f2b;
+}
+
+html[data-theme="dark"] .brand-mark {
+  background: #f2a188;
+  color: #1c1210;
+}
+
+html[data-theme="dark"] .nav-panel {
+  background: #1c1817;
+  border-color: #382e2a;
+}
+
+html[data-theme="dark"] .nav-panel-link:hover,
+html[data-theme="dark"] .nav-topic:hover {
+  background: #2b221f;
+}
+
+html[data-theme="dark"] .button-primary {
+  background: #e57e63;
+  color: #160e0c;
+}
+
+html[data-theme="dark"] .button-outline,
+html[data-theme="dark"] .button-soft {
+  background: #221d1c;
+  border-color: #3a2f2b;
+  color: #f3ebe7;
+}
+
+html[data-theme="dark"] .backPill {
+  background: #221d1c;
+  border-color: #3a2f2b;
+  color: #f0e6e1;
+}
+
+html[data-theme="dark"] .backPill:hover {
+  background: #312521;
+  border-color: #d97c63;
+  color: #ffd7ca;
+}
+
+html[data-theme="dark"] .hero {
+  background: var(--bg);
+}
+
+html[data-theme="dark"] .hero-field {
+  background: radial-gradient(ellipse 56% 94% at 42% 100%, #5c2b21 0%, #341b16 50%, transparent 90%);
+}
+
+html[data-theme="dark"] .memo {
+  background: #241b18;
+  border-color: #4b352e;
+  color: #f4ebe7;
+}
+
+html[data-theme="dark"] .faq details:hover,
+html[data-theme="dark"] .memo li:hover {
+  background-color: #261e1b;
+}
+
+html[data-theme="dark"] h1:hover,
+html[data-theme="dark"] h2:hover,
+html[data-theme="dark"] h3:hover {
+  color: #f59c83;
+}
+
+html[data-theme="dark"] .field input,
+html[data-theme="dark"] .field textarea,
+html[data-theme="dark"] .field select {
+  background: #181413;
+  border-color: #3a302c;
+  color: #f3ebe7;
+}

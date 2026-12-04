@@ -3,22 +3,21 @@
 import Link from "next/link";
 import {
   AlertCircle,
-  Archive,
   ArrowUp,
   ArrowUpRight,
   AtSign,
   BookOpen,
-  BookmarkCheck,
-  BookmarkPlus,
   Bot,
   Check,
   ChevronDown,
+  ChevronRight,
   ClipboardList,
   Compass,
   Cpu,
   Download,
+  Eye,
+  EyeOff,
   FileText,
-  HeartHandshake,
   Home,
   Image as ImageIcon,
   Layers,
@@ -33,13 +32,13 @@ import {
   Sparkles,
   SquarePen,
   Trash2,
-  UserPlus,
   Wrench,
   X,
   XCircle,
 } from "lucide-react";
 import { type ChangeEvent, type FormEvent, type KeyboardEvent, Fragment, useEffect, useRef, useState } from "react";
 import { Brand } from "../../components/site-shell";
+import { ShinyHeart, ThemeToggleButton } from "../../components/theme-toggle";
 import { fetchAllCustomers, syncCustomerToServer, type CustomerProfile } from "../customers/customers-store";
 import { loadVaultItems, upsertVaultItem, type VaultItem } from "../vault/vault-store";
 import ArtifactPanel, {
@@ -352,6 +351,7 @@ export default function Workspace() {
   const [customersList, setCustomersList] = useState<CustomerProfile[]>([]);
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [recentsVisible, setRecentsVisible] = useState(false);
   const [artifactOpen, setArtifactOpen] = useState(true);
   const [artifactTab, setArtifactTab] = useState<ArtifactTab>("overview");
   const [agentArtifactTab, setAgentArtifactTab] = useState<AgentArtifactTab>("outputs");
@@ -1379,7 +1379,11 @@ export default function Workspace() {
     return (
       <div className={styles.composerForm} ref={composerWrapRef}>
         {mentionOpen && (
-          <div className={styles.mentionPopover} role="listbox" aria-label="Load tools into chat">
+          <div
+            className={`${styles.mentionPopover} ${!docked ? styles.mentionPopoverDown : ""}`}
+            role="listbox"
+            aria-label="Load tools into chat"
+          >
             <div className={styles.mentionHeader}>
               <span className={styles.mentionTitle}>
                 <AtSign size={14} aria-hidden="true" />
@@ -1830,12 +1834,12 @@ export default function Workspace() {
 
         <nav className={styles.sidebarLinks} aria-label="Workspace destinations">
           <Link href="/vault" className={styles.sidebarNavLink}>
-            <Archive size={15} aria-hidden="true" />
+            <span aria-hidden="true">🎁</span>
             <span>Vault</span>
             {vaultItems.length > 0 && <span className={styles.sidebarBadge}>{vaultItems.length}</span>}
           </Link>
           <Link href="/customers" className={styles.sidebarNavLink}>
-            <HeartHandshake size={15} aria-hidden="true" />
+            <ShinyHeart size={15} />
             <span>Serve Your Customers</span>
             {customersList.length > 0 && <span className={styles.sidebarBadge}>{customersList.length}</span>}
           </Link>
@@ -1850,52 +1854,72 @@ export default function Workspace() {
         </nav>
 
         <div className={styles.recentsSection}>
-          <div className={styles.recentsHeading}>Recents</div>
-          <div className={styles.recentsList}>
-            {sessions.length === 0 ? (
-              <p className={styles.recentsEmpty}>
-                Your opportunity analyses and MCP agent traces appear here.
-              </p>
-            ) : (
-              sessions.map((session) => {
-                const lastTurn = session.turns[session.turns.length - 1];
-                const score = lastTurn?.pipelineResult?.scorecard?.composite_score;
-                const isActive = session.id === activeSessionId;
-                return (
-                  <div
-                    key={session.id}
-                    className={`${styles.recentItem} ${isActive ? styles.recentItemActive : ""}`}
-                  >
-                    <button
-                      type="button"
-                      className={styles.recentSelect}
-                      onClick={() => selectRecentSession(session)}
+          <button
+            type="button"
+            className={styles.recentsToggleBtn}
+            onClick={() => setRecentsVisible((v) => !v)}
+            aria-expanded={recentsVisible}
+          >
+            <span className={styles.recentsHeading}>
+              Recents {sessions.length > 0 ? `(${sessions.length})` : ""}
+            </span>
+            <span className={styles.recentsToggleMeta}>
+              {recentsVisible ? <EyeOff size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />}
+              <span>{recentsVisible ? "Hide" : "Show"}</span>
+              {recentsVisible ? (
+                <ChevronDown size={13} aria-hidden="true" />
+              ) : (
+                <ChevronRight size={13} aria-hidden="true" />
+              )}
+            </span>
+          </button>
+          {recentsVisible && (
+            <div className={styles.recentsList}>
+              {sessions.length === 0 ? (
+                <p className={styles.recentsEmpty}>
+                  Your opportunity analyses and MCP agent traces appear here.
+                </p>
+              ) : (
+                sessions.map((session) => {
+                  const lastTurn = session.turns[session.turns.length - 1];
+                  const score = lastTurn?.pipelineResult?.scorecard?.composite_score;
+                  const isActive = session.id === activeSessionId;
+                  return (
+                    <div
+                      key={session.id}
+                      className={`${styles.recentItem} ${isActive ? styles.recentItemActive : ""}`}
                     >
-                      <span className={styles.recentTitle}>{session.title}</span>
-                      <span className={styles.recentMeta}>
-                        <span>
-                          {lastTurn?.mode === "agent"
-                            ? "MCP Agent"
-                            : lastTurn?.mode === "chat"
-                              ? "Puter Chat"
-                              : "Pipeline"}
+                      <button
+                        type="button"
+                        className={styles.recentSelect}
+                        onClick={() => selectRecentSession(session)}
+                      >
+                        <span className={styles.recentTitle}>{session.title}</span>
+                        <span className={styles.recentMeta}>
+                          <span>
+                            {lastTurn?.mode === "agent"
+                              ? "MCP Agent"
+                              : lastTurn?.mode === "chat"
+                                ? "Puter Chat"
+                                : "Pipeline"}
+                          </span>
+                          {typeof score === "number" && <span>· {score.toFixed(0)}/100</span>}
                         </span>
-                        {typeof score === "number" && <span>· {score.toFixed(0)}/100</span>}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.recentDelete}
-                      aria-label={`Delete ${session.title}`}
-                      onClick={() => deleteSession(session.id)}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                );
-              })
-            )}
-          </div>
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.recentDelete}
+                        aria-label={`Delete ${session.title}`}
+                        onClick={() => deleteSession(session.id)}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
         </div>
 
         <div className={styles.sidebarFooter}>
@@ -1954,12 +1978,12 @@ export default function Workspace() {
             </div>
 
             <div className={styles.topBarRight}>
-              <Link href="/vault" className={styles.topBarBtn}>
-                <Archive size={14} aria-hidden="true" />
+              <Link href="/vault" className={styles.topBarBtn} title="Open Gift Opportunity Vault">
+                <span aria-hidden="true">🎁</span>
                 <span>Vault{vaultItems.length > 0 ? ` (${vaultItems.length})` : ""}</span>
               </Link>
               <Link href="/customers" className={styles.topBarBtn} title="Store customer profiles, pain points, symptoms & root causes">
-                <HeartHandshake size={14} aria-hidden="true" />
+                <ShinyHeart size={14} />
                 <span>Serve Your Customers{customersList.length > 0 ? ` (${customersList.length})` : ""}</span>
               </Link>
               <button
@@ -1979,6 +2003,7 @@ export default function Workspace() {
                 <Wrench size={14} aria-hidden="true" />
                 <span>Skills &amp; MCP</span>
               </button>
+              <ThemeToggleButton className={styles.topBarBtn} />
               {activeTurn && (
                 <button
                   type="button"
@@ -2595,12 +2620,12 @@ export default function Workspace() {
                                   >
                                     {isSaved ? (
                                       <>
-                                        <BookmarkCheck size={14} aria-hidden="true" />
+                                        <span aria-hidden="true">🎁</span>
                                         <span>Saved to Vault</span>
                                       </>
                                     ) : (
                                       <>
-                                        <BookmarkPlus size={14} aria-hidden="true" />
+                                        <span aria-hidden="true">🎁</span>
                                         <span>Save to Vault</span>
                                       </>
                                     )}
@@ -2610,17 +2635,17 @@ export default function Workspace() {
                                     className={isCustomerSaved ? styles.vaultBtnSaved : styles.vaultBtn}
                                     onClick={() => void saveTurnToCustomers(turn)}
                                   >
-                                    <UserPlus size={14} aria-hidden="true" />
+                                    <ShinyHeart size={14} />
                                     <span>{isCustomerSaved ? "Saved to Customers" : "Serve Customer"}</span>
                                   </button>
                                   {isSaved && (
                                     <Link href="/vault" className={styles.vaultInlineLink}>
-                                      Open Vault →
+                                      🎁 Open Vault →
                                     </Link>
                                   )}
                                   {isCustomerSaved && (
                                     <Link href="/customers" className={styles.vaultInlineLink}>
-                                      Open Customers →
+                                      💖 Open Customers →
                                     </Link>
                                   )}
                                 </div>

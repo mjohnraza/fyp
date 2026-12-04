@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Compass, HeartHandshake, Layers, Rocket, TrendingUp, Archive } from "lucide-react";
+import { ArrowLeft, Compass, Layers, Rocket, TrendingUp } from "lucide-react";
+import { ShinyHeart } from "../../components/theme-toggle";
 
 const tracks = [
   {
@@ -41,11 +42,11 @@ export function ModuleTracks({ activePath }: { activePath: string }) {
             <span>Back to Workspace</span>
           </Link>
           <Link href="/vault" className="backPill">
-            <Archive size={14} aria-hidden="true" />
+            <span aria-hidden="true">🎁</span>
             <span>Vault</span>
           </Link>
           <Link href="/customers" className="backPill">
-            <HeartHandshake size={14} aria-hidden="true" />
+            <ShinyHeart size={14} />
             <span>Serve Your Customers</span>
           </Link>
         </div>

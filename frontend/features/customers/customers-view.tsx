@@ -3,18 +3,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Archive,
   ArrowLeft,
   Check,
   Copy,
   Edit3,
-  HeartHandshake,
   Plus,
   Search,
   Trash2,
 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { SiteFooter, SiteHeader } from "../../components/site-shell";
+import { ShinyHeart } from "../../components/theme-toggle";
 import { readable } from "../workspace/analysis-results";
 import {
   deleteCustomerEverywhere,
@@ -172,7 +171,7 @@ export default function CustomersView() {
               <span>Back to Workspace</span>
             </Link>
             <Link href="/vault" className="backPill">
-              <Archive size={14} aria-hidden="true" />
+              <span aria-hidden="true">🎁</span>
               <span>Vault</span>
             </Link>
           </div>
@@ -181,7 +180,7 @@ export default function CustomersView() {
         <header className={styles.header}>
           <div>
             <span className={styles.kicker}>
-              <HeartHandshake size={15} aria-hidden="true" /> Serve Your Customers
+              <ShinyHeart size={16} /> Serve Your Customers
             </span>
             <h1>Customer Pain, Symptoms &amp; Root Cause CRM</h1>
             <p>
@@ -242,7 +241,7 @@ export default function CustomersView() {
               </button>
             ))}
             <Link href="/vault" className="button button-outline" style={{ minHeight: "36px" }}>
-              <Archive size={14} aria-hidden="true" />
+              <span aria-hidden="true">🎁</span>
               <span>Vault</span>
             </Link>
             <Link href="/app" className="button button-outline" style={{ minHeight: "36px" }}>
@@ -375,7 +374,7 @@ export default function CustomersView() {
 
         {customers.length === 0 && !editingId ? (
           <section className={styles.emptyState}>
-            <HeartHandshake size={32} aria-hidden="true" />
+            <ShinyHeart size={32} />
             <h2>No customer profiles saved yet</h2>
             <p>
               Add a customer directly here or click <strong>Serve Customer</strong> on any discovery response inside the

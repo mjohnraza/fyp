@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowLeft, ChevronDown, ChevronRight, Compass, Menu, X } from "lucide-react";
+import { ShinyHeart, ThemeToggleButton } from "./theme-toggle";
 
 const productLinks = [
   { href: "#evidence", title: "Product preview", text: "Explore a buyer signal" },
@@ -19,8 +20,8 @@ const resourceLinks = [
   { href: "/learning/tracing-business-problems", title: "Tracing Business Problems", text: "Map friction to human needs" },
   { href: "/learning/path-to-millionaire", title: "Path to Millionaire", text: "$1M compounding assets" },
   { href: "/learning/path-to-billionaire", title: "Path to Billionaire", text: "Power-law & platforms" },
-  { href: "/vault", title: "Opportunity Vault", text: "Saved chats, memos & notes" },
-  { href: "/customers", title: "Serve Your Customers", text: "Pain points, symptoms & root causes" },
+  { href: "/vault", title: "🎁 Opportunity Vault", text: "Saved chats, memos & notes" },
+  { href: "/customers", title: "💖 Serve Your Customers", text: "Pain points, symptoms & root causes" },
   { href: "/learning#recall", title: "Flashcards & timer", text: "Practice active recall" },
 ];
 
@@ -121,6 +122,7 @@ export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: bool
         <a className="nav-section-link" href={sectionHref("#workflow", isLanding)} onClick={close}>How it works</a>
       </div>
       <div className="nav-actions">
+        <ThemeToggleButton className="backPill" />
         {!isLanding ? (
           <>
             <button
@@ -137,8 +139,11 @@ export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: bool
               <ArrowLeft size={14} aria-hidden="true" />
               <span>Back</span>
             </button>
-            <Link href="/vault" className="button button-soft nav-preview" onClick={close}>Vault</Link>
-            <Link href="/customers" className="button button-soft nav-preview" onClick={close}>Serve Customers</Link>
+            <Link href="/vault" className="button button-soft nav-preview" onClick={close}>🎁 Vault</Link>
+            <Link href="/customers" className="button button-soft nav-preview" onClick={close}>
+              <ShinyHeart size={14} />
+              <span>Serve Customers</span>
+            </Link>
             <Link href="/app" className="button button-primary nav-cta" aria-label="Back to workspace" onClick={close}>
               <span>Workspace</span>
             </Link>

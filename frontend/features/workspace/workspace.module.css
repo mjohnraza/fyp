@@ -162,13 +162,38 @@
   padding: 12px 8px 8px;
 }
 
+.recentsToggleBtn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: transparent;
+  color: #7b6c66;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+
+.recentsToggleBtn:hover {
+  background: #e7ddd6;
+  color: #2f2522;
+  transform: translateY(-1px);
+}
+
 .recentsHeading {
-  padding: 0 10px 6px;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #7b6c66;
+}
+
+.recentsToggleMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 650;
 }
 
 .recentsList {
@@ -433,8 +458,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 28px 20px 44px;
+  justify-content: flex-start;
+  padding: clamp(32px, 8vh, 84px) 20px 64px;
 }
 
 .emptyInner {
@@ -1859,7 +1884,14 @@
   background: #fffdfb;
   box-shadow: 0 16px 40px #2a181124;
   overflow: hidden;
-  z-index: 45;
+  z-index: 65;
+}
+
+.mentionPopoverDown {
+  top: calc(100% + 8px);
+  bottom: auto;
+  max-height: 290px;
+  z-index: 80;
 }
 
 .mentionHeader {
@@ -2258,4 +2290,169 @@
     color: #191514;
     box-shadow: 0 4px 12px #7c38450f;
   }
+
+  .composerCard,
+  .bioRow,
+  .greetingMark,
+  .greetingRow h1,
+  .greetingRow p,
+  .userBubble,
+  .traceBox,
+  .narrativeBlock h3,
+  .generatedImageCard,
+  .card,
+  .dimension,
+  .offer,
+  .summary,
+  .mentionOption {
+    transition:
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.2s ease,
+      background-color 0.2s ease,
+      color 0.18s ease;
+  }
+
+  .composerCard:hover {
+    border-color: #cca190;
+    box-shadow: 0 12px 30px #7c384518;
+  }
+
+  .greetingMark:hover {
+    transform: translateY(-2px) scale(1.06);
+    box-shadow: 0 8px 20px #b85d4338;
+  }
+
+  .greetingRow h1:hover,
+  .narrativeBlock h3:hover {
+    transform: translateY(-1px);
+    color: #9e3d28;
+  }
+
+  .greetingRow p:hover,
+  .bioRow:hover {
+    color: var(--text);
+  }
+
+  .userBubble:hover,
+  .traceBox:hover,
+  .generatedImageCard:hover,
+  .card:hover,
+  .dimension:hover,
+  .offer:hover,
+  .summary:hover {
+    transform: translateY(-2px);
+    border-color: #cfa191;
+    box-shadow: 0 8px 22px #7c384514;
+  }
+}
+
+/* ---------- Workspace Dark Mode Overrides ---------- */
+:global(html[data-theme="dark"]) .shellApp,
+:global(html[data-theme="dark"]) .sessionCheck {
+  background: #121010;
+  color: #f3ebe7;
+}
+
+:global(html[data-theme="dark"]) .sidebar,
+:global(html[data-theme="dark"]) .artifactPane {
+  background: #181413;
+  border-color: #2f2623;
+}
+
+:global(html[data-theme="dark"]) .topBar,
+:global(html[data-theme="dark"]) .artifactHeader,
+:global(html[data-theme="dark"]) .artifactTabs,
+:global(html[data-theme="dark"]) .sidebarFooter,
+:global(html[data-theme="dark"]) .dockedComposerWrap {
+  background: #141110;
+  border-color: #2e2522;
+}
+
+:global(html[data-theme="dark"]) .newChatBtn,
+:global(html[data-theme="dark"]) .topBarBtn,
+:global(html[data-theme="dark"]) .composerCard,
+:global(html[data-theme="dark"]) .starterChip,
+:global(html[data-theme="dark"]) .inlineArtifactCard,
+:global(html[data-theme="dark"]) .traceBox,
+:global(html[data-theme="dark"]) .generatedImageCard,
+:global(html[data-theme="dark"]) .vaultBtn,
+:global(html[data-theme="dark"]) .card,
+:global(html[data-theme="dark"]) .dimension,
+:global(html[data-theme="dark"]) .offer,
+:global(html[data-theme="dark"]) .summary,
+:global(html[data-theme="dark"]) .modalCard,
+:global(html[data-theme="dark"]) .connectorItem,
+:global(html[data-theme="dark"]) .mentionPopover,
+:global(html[data-theme="dark"]) .constraintsPopover {
+  background: #1e1918;
+  border-color: #362c28;
+  color: #f3ebe7;
+}
+
+:global(html[data-theme="dark"]) .mentionHeader,
+:global(html[data-theme="dark"]) .bioRow {
+  background: #231d1b;
+  border-color: #362c28;
+}
+
+:global(html[data-theme="dark"]) .userBubble {
+  background: #2c211d;
+  color: #f5ece8;
+}
+
+:global(html[data-theme="dark"]) .userTag,
+:global(html[data-theme="dark"]) .sidebarBadge,
+:global(html[data-theme="dark"]) .modeBadge,
+:global(html[data-theme="dark"]) .llmSourceTag {
+  background: #2e2320;
+  border-color: #463530;
+  color: #f1b39f;
+}
+
+:global(html[data-theme="dark"]) .chipButton,
+:global(html[data-theme="dark"]) .chipSelectWrap,
+:global(html[data-theme="dark"]) .modeSegment {
+  background: #251e1c;
+  border-color: #3b302c;
+  color: #eee3de;
+}
+
+:global(html[data-theme="dark"]) .modeSegment button[aria-pressed="true"],
+:global(html[data-theme="dark"]) .chipButtonActive {
+  background: #3d2a24;
+  border-color: #c96c53;
+  color: #ffdcd1;
+}
+
+:global(html[data-theme="dark"]) .chipButton:hover:not(:disabled),
+:global(html[data-theme="dark"]) .chipSelectWrap:hover,
+:global(html[data-theme="dark"]) .starterChip:hover,
+:global(html[data-theme="dark"]) .topBarBtn:hover,
+:global(html[data-theme="dark"]) .sidebarNavLink:hover,
+:global(html[data-theme="dark"]) .inlineArtifactCard:hover,
+:global(html[data-theme="dark"]) .vaultBtn:hover,
+:global(html[data-theme="dark"]) .mentionOption:hover,
+:global(html[data-theme="dark"]) .mentionOptionActive,
+:global(html[data-theme="dark"]) .recentItem:hover,
+:global(html[data-theme="dark"]) .recentsToggleBtn:hover,
+:global(html[data-theme="dark"]) .narrativeProse p:hover,
+:global(html[data-theme="dark"]) .narrativeProse li:hover {
+  background-color: #2b211e;
+  border-color: #d97b62;
+  color: #ffdcd1;
+}
+
+:global(html[data-theme="dark"]) .promptTextarea,
+:global(html[data-theme="dark"]) .bioInput,
+:global(html[data-theme="dark"]) .chipSelect,
+:global(html[data-theme="dark"]) .narrativeBlock p,
+:global(html[data-theme="dark"]) .narrativeProse li {
+  color: #f1e8e4;
+}
+
+:global(html[data-theme="dark"]) .sidebarNavLink,
+:global(html[data-theme="dark"]) .recentsHeading,
+:global(html[data-theme="dark"]) .recentsToggleBtn {
+  color: #cbbdb6;
 }

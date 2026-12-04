@@ -338,3 +338,36 @@
     color: #9e3d28;
   }
 }
+
+:global(html[data-theme="dark"]) .page {
+  background: #121010;
+  color: #f3ebe7;
+}
+
+:global(html[data-theme="dark"]) .statPill,
+:global(html[data-theme="dark"]) .searchInput,
+:global(html[data-theme="dark"]) .filterBtn,
+:global(html[data-theme="dark"]) .card,
+:global(html[data-theme="dark"]) .detailCol,
+:global(html[data-theme="dark"]) .block,
+:global(html[data-theme="dark"]) .field input,
+:global(html[data-theme="dark"]) .field select,
+:global(html[data-theme="dark"]) .field textarea,
+:global(html[data-theme="dark"]) .emptyState {
+  background: #1c1817;
+  border-color: #362c28;
+  color: #f3ebe7;
+}
+
+:global(html[data-theme="dark"]) .field {
+  color: #d6c8c1;
+}
+
+:global(html[data-theme="dark"]) .statPill:hover,
+:global(html[data-theme="dark"]) .filterBtn:hover,
+:global(html[data-theme="dark"]) .card:hover,
+:global(html[data-theme="dark"]) .block:hover {
+  background-color: #29201d;
+  border-color: #d97b62;
+  color: #ffdcd1;
+}

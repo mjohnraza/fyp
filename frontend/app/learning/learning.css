@@ -181,3 +181,48 @@
 @media (max-width: 540px) {
   .lesson-needs { grid-template-columns: 1fr; }
 }
+
+/* Hoverable highlight + dark mode for learning modules */
+.learning-subfolder-card,
+.learning-map li,
+.lesson-chapters a {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    color 0.18s ease;
+}
+
+.learning-subfolder-card:hover,
+.learning-map li:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px #7c384516;
+  border-color: #c99482;
+}
+
+.lesson-chapters a:hover {
+  transform: translateY(-1.5px);
+  color: #9e3d28;
+}
+
+html[data-theme="dark"] .learning-subfolders,
+html[data-theme="dark"] .lesson-chapters {
+  background: #171413;
+  border-color: #2f2623;
+}
+
+html[data-theme="dark"] .learning-subfolder-card,
+html[data-theme="dark"] .learning-map,
+html[data-theme="dark"] .learning-map li {
+  background: #1e1918;
+  border-color: #362c28;
+  color: #f3ebe7;
+}
+
+html[data-theme="dark"] .learning-subfolder-card:hover,
+html[data-theme="dark"] .learning-subfolder-card.is-active,
+html[data-theme="dark"] .learning-map li:hover {
+  background: #2c211e;
+  border-color: #d97b62;
+}

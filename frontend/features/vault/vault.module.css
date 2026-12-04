@@ -336,3 +336,34 @@
     color: #9e3d28;
   }
 }
+
+:global(html[data-theme="dark"]) .vaultPage {
+  background: #121010;
+  color: #f3ebe7;
+}
+
+:global(html[data-theme="dark"]) .statPill,
+:global(html[data-theme="dark"]) .searchInput,
+:global(html[data-theme="dark"]) .filterBtn,
+:global(html[data-theme="dark"]) .vaultCard,
+:global(html[data-theme="dark"]) .detailCol,
+:global(html[data-theme="dark"]) .detailBlock,
+:global(html[data-theme="dark"]) .notesTextarea,
+:global(html[data-theme="dark"]) .emptyVault {
+  background: #1c1817;
+  border-color: #362c28;
+  color: #f3ebe7;
+}
+
+:global(html[data-theme="dark"]) .detailBlock p {
+  color: #dfd4ce;
+}
+
+:global(html[data-theme="dark"]) .statPill:hover,
+:global(html[data-theme="dark"]) .filterBtn:hover,
+:global(html[data-theme="dark"]) .vaultCard:hover,
+:global(html[data-theme="dark"]) .detailBlock:hover {
+  background-color: #29201d;
+  border-color: #d97b62;
+  color: #ffdcd1;
+}

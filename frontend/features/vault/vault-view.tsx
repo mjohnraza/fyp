@@ -3,20 +3,19 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Archive,
   ArrowLeft,
   ArrowRight,
   Check,
   Copy,
   Download,
   FileText,
-  HeartHandshake,
   Search,
   Sparkles,
   Trash2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SiteFooter, SiteHeader } from "../../components/site-shell";
+import { ShinyHeart } from "../../components/theme-toggle";
 import { currency, readable } from "../workspace/analysis-results";
 import {
   formatVaultMarkdown,
@@ -115,7 +114,7 @@ export default function VaultView() {
               <span>Back to Workspace</span>
             </Link>
             <Link href="/customers" className="backPill">
-              <HeartHandshake size={14} aria-hidden="true" />
+              <ShinyHeart size={14} />
               <span>Serve Your Customers</span>
             </Link>
           </div>
@@ -124,7 +123,7 @@ export default function VaultView() {
         <header className={styles.vaultHeader}>
           <div>
             <span className={styles.vaultKicker}>
-              <Archive size={15} aria-hidden="true" /> Opportunity Vault
+              <span aria-hidden="true">🎁</span> Opportunity Vault
             </span>
             <h1>Saved Discoveries &amp; Decision Memos</h1>
             <p>
@@ -150,7 +149,7 @@ export default function VaultView() {
 
         {items.length === 0 ? (
           <section className={styles.emptyVault}>
-            <Archive size={30} aria-hidden="true" />
+            <span style={{ fontSize: "1.9rem" }} aria-hidden="true">🎁</span>
             <h2>Your Vault is empty</h2>
             <p>
               Run an opportunity analysis or MCP agent loop in the Founder Workspace and click{" "}
