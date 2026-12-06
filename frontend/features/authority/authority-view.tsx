@@ -18,24 +18,25 @@ import {
   fetchLatestAuthority,
   generateAndSaveAuthority,
   HUMANIZED_AUTHORITY_MCQS,
-  loadLocalAuthority,
+  onboardingKeyForUser,
   type AuthorityProfileRecord,
 } from "./authority-store";
 import styles from "./authority.module.css";
 
-const STARTER_QUICK_PICKS = [
-  { key: "WORKFLOW_AUTOMATION", label: "Workflow automation", skills: "python, fastapi, n8n, docker" },
-  { key: "DATA_ETL_PIPELINES", label: "Data & ETL pipelines", skills: "sql, dbt, python, airflow" },
-  { key: "COMPLIANCE_SECURITY", label: "Compliance & security", skills: "soc2, iam, terraform, aws" },
-  { key: "DEVELOPER_TOOLING", label: "Developer tooling", skills: "typescript, cli, sdk, ci/cd" },
+const ROLE_QUICK_PICKS = [
+  { key: "STUDENT", label: "🎓 Student" },
+  { key: "TEACHER_EDUCATOR", label: "👩‍🏫 Teacher / Tutor" },
+  { key: "CREATOR_DESIGNER", label: "🎨 Design & Writing" },
+  { key: "SOFTWARE_DATA", label: "💻 Tech & Data" },
+  { key: "BUSINESS_OPS", label: "📋 Ops & Coaching" },
 ];
 
 export default function AuthorityView() {
   const router = useRouter();
-  const [founderName, setFounderName] = useState("Ahmed");
+  const [userId, setUserId] = useState<string>("");
+  const [founderName, setFounderName] = useState("");
   const [mcqAnswers, setMcqAnswers] = useState<Record<string, string>>(DEFAULT_MCQ_ANSWERS);
   const [customAnswers, setCustomAnswers] = useState<AuthorityCustomInputs>(DEFAULT_CUSTOM_ANSWERS);
-  const [evidenceNote, setEvidenceNote] = useState("");
   const [openMcq, setOpenMcq] = useState<string>("q1_focus");
   const [showIntakeToggle, setShowIntakeToggle] = useState(true);
   const [showIntersectionsToggle, setShowIntersectionsToggle] = useState(true);
@@ -46,21 +47,26 @@ export default function AuthorityView() {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    const local = loadLocalAuthority();
-    if (local) {
-      setAuthority(local);
-      setFounderName(local.founder_name || "Ahmed");
-      if (local.mcq_answers && Object.keys(local.mcq_answers).length > 0) {
-        setMcqAnswers({ ...DEFAULT_MCQ_ANSWERS, ...local.mcq_answers });
+    void (async () => {
+      let currentUserId = "";
+      let currentFullName = "";
+      try {
+        const meRes = await fetch("/api/v1/auth/me", { headers: { "X-Workspace-Request": "1" } });
+        if (meRes.ok) {
+          const me = (await meRes.json()) as { user_id?: string; full_name?: string };
+          currentUserId = me.user_id || "";
+          currentFullName = me.full_name || "";
+          setUserId(currentUserId);
+          if (currentFullName) setFounderName(currentFullName);
+        }
+      } catch {
+        // Ignore if checking offline
       }
-      if (local.custom_answers) {
-        setCustomAnswers({ ...DEFAULT_CUSTOM_ANSWERS, ...local.custom_answers });
-      }
-    }
-    void fetchLatestAuthority().then((latest) => {
+
+      const latest = await fetchLatestAuthority(currentUserId || undefined);
       if (latest) {
         setAuthority(latest);
-        setFounderName(latest.founder_name || "Ahmed");
+        setFounderName(latest.founder_name || currentFullName || "Founder");
         if (latest.mcq_answers && Object.keys(latest.mcq_answers).length > 0) {
           setMcqAnswers({ ...DEFAULT_MCQ_ANSWERS, ...latest.mcq_answers });
         }
@@ -68,38 +74,42 @@ export default function AuthorityView() {
           setCustomAnswers({ ...DEFAULT_CUSTOM_ANSWERS, ...latest.custom_answers });
         }
       }
-    });
+    })();
   }, []);
 
   async function handleGenerate(overrideAnswers?: Record<string, string>) {
     setGenerating(true);
     setNotice("");
     try {
-      const result = await generateAndSaveAuthority({
-        authority_id: authority?.authority_id,
-        founder_name: founderName.trim() || "Ahmed",
-        mcq_answers: overrideAnswers ?? mcqAnswers,
-        custom_answers: customAnswers,
-        evidence_note: evidenceNote,
-      });
+      const result = await generateAndSaveAuthority(
+        {
+          authority_id: authority?.authority_id,
+          founder_name: founderName.trim() || "Founder",
+          mcq_answers: overrideAnswers ?? mcqAnswers,
+          custom_answers: customAnswers,
+        },
+        userId || undefined
+      );
       setAuthority(result);
-      setNotice("Authority profile, intake breakdown, and skill intersections are ready.");
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(onboardingKeyForUser(userId || undefined), "1");
+      }
+      setNotice("Your authority profile, breakdown, and skill intersections are updated.");
     } catch {
-      setNotice("Could not save to server right now. Check that the backend API is running.");
+      setNotice("Please sign in to save your authority profile, then generate again.");
     } finally {
       setGenerating(false);
     }
   }
 
-  function handleQuickCategoryPick(categoryKey: string) {
-    const next = { ...mcqAnswers, q1_focus: categoryKey };
+  function handleQuickRolePick(roleKey: string) {
+    const next = { ...mcqAnswers, q1_focus: roleKey };
     setMcqAnswers(next);
-    void handleGenerate(next);
   }
 
   function handleApplyToWorkspace() {
-    if (authority) {
-      window.localStorage.setItem("agentic-os:authority:onboarding-done", "1");
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(onboardingKeyForUser(userId || undefined), "1");
     }
     router.push("/app?from=authority");
   }
@@ -121,10 +131,10 @@ export default function AuthorityView() {
               <span className={styles.kicker}>
                 <span aria-hidden="true">👑</span> Authority Setup
               </span>
-              <h1>Set up your founder authority 👑</h1>
+              <h1>Your personal background &amp; skill setup 👑</h1>
               <p>
-                Answer six plain questions to build your intake breakdown, find harder-to-copy skill intersections, and
-                fill your workspace before you start.
+                Write your own background, skills, and proof (or pick quick examples below). This page belongs strictly
+                to your account and sets up your workspace cleanly.
               </p>
             </div>
             <div className={styles.stats}>
@@ -133,7 +143,7 @@ export default function AuthorityView() {
                 <strong>4 / 4</strong>
               </div>
               <div className={styles.statPill}>
-                <small>Skill clusters</small>
+                <small>Skill groups</small>
                 <strong>{clusterCount}</strong>
               </div>
               <div className={styles.statPill}>
@@ -145,35 +155,58 @@ export default function AuthorityView() {
         </header>
 
         <section className={styles.grid}>
-          {/* Left: Humanized MCQs + Starter Picks */}
+          {/* Left: Written Inputs First + Open-Ended MCQs */}
           <div className={styles.card}>
             <div className={styles.cardHeader}>
-              <h2>Quick Intake Questions (6 MCQs)</h2>
+              <h2>Tell us about yourself (Written + Quick Picks)</h2>
             </div>
 
             <div className={styles.cardBody}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                <div className={styles.field}>
+                  <label htmlFor="auth-founder-name">Your name</label>
+                  <input
+                    id="auth-founder-name"
+                    className={styles.input}
+                    value={founderName}
+                    onChange={(e) => setFounderName(e.target.value)}
+                    placeholder="Your name"
+                  />
+                </div>
+                <div className={styles.field}>
+                  <label htmlFor="auth-role-summary">Your role (student, teacher, designer...)</label>
+                  <input
+                    id="auth-role-summary"
+                    className={styles.input}
+                    value={customAnswers.role_summary}
+                    onChange={(e) => setCustomAnswers((prev) => ({ ...prev, role_summary: e.target.value }))}
+                    placeholder="e.g. Math Teacher, CS Student"
+                  />
+                </div>
+              </div>
+
               <div className={styles.field}>
-                <label htmlFor="auth-founder-name">Your name</label>
+                <label htmlFor="auth-target-buyer">Who do you want to help? (Optional)</label>
                 <input
-                  id="auth-founder-name"
+                  id="auth-target-buyer"
                   className={styles.input}
-                  value={founderName}
-                  onChange={(e) => setFounderName(e.target.value)}
-                  placeholder="Ahmed"
+                  value={customAnswers.target_buyer_custom}
+                  onChange={(e) => setCustomAnswers((prev) => ({ ...prev, target_buyer_custom: e.target.value }))}
+                  placeholder="e.g. college students preparing for exams, local shops, busy founders"
                 />
               </div>
 
               <div className={styles.field}>
-                <label>Or start from one click focus</label>
+                <label>Optional starting role</label>
                 <div className={styles.categoryQuickRow}>
-                  {STARTER_QUICK_PICKS.map((pick) => {
+                  {ROLE_QUICK_PICKS.map((pick) => {
                     const active = mcqAnswers.q1_focus === pick.key;
                     return (
                       <button
                         key={pick.key}
                         type="button"
                         className={`${styles.quickPill} ${active ? styles.quickPillActive : ""}`}
-                        onClick={() => handleQuickCategoryPick(pick.key)}
+                        onClick={() => handleQuickRolePick(pick.key)}
                       >
                         <Sparkles size={13} aria-hidden="true" />
                         <span>{pick.label}</span>
@@ -187,6 +220,18 @@ export default function AuthorityView() {
                 const isOpen = openMcq === q.id;
                 const chosenValue = mcqAnswers[q.id];
                 const chosenOption = q.options.find((o) => o.value === chosenValue) ?? q.options[0];
+                const customKey = `${q.id}_custom` as keyof AuthorityCustomInputs;
+                const customText =
+                  q.id === "q5_hours"
+                    ? customAnswers.q5_hours_custom
+                      ? `${customAnswers.q5_hours_custom} hrs/wk`
+                      : ""
+                    : q.id === "q6_budget"
+                      ? customAnswers.q6_budget_custom !== undefined
+                        ? `$${customAnswers.q6_budget_custom}`
+                        : ""
+                      : String(customAnswers[customKey] ?? "");
+
                 return (
                   <div key={q.id} className={styles.mcqCard}>
                     <button
@@ -202,7 +247,9 @@ export default function AuthorityView() {
                         <strong>{q.question}</strong>
                       </span>
                       <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                        <span className={styles.mcqAnswerBadge}>{chosenOption.label}</span>
+                        <span className={styles.mcqAnswerBadge}>
+                          {customText ? customText.slice(0, 24) : chosenOption.label}
+                        </span>
                         <span className={`${styles.toggleArrowBadge} ${isOpen ? styles.toggleArrowBadgeOpen : ""}`}>
                           <ChevronRight size={14} aria-hidden="true" />
                         </span>
@@ -211,26 +258,8 @@ export default function AuthorityView() {
 
                     {isOpen && (
                       <div className={styles.mcqOptions}>
-                        {q.options.map((opt) => {
-                          const selected = chosenValue === opt.value;
-                          return (
-                            <button
-                              key={opt.value}
-                              type="button"
-                              className={`${styles.mcqOptionBtn} ${selected ? styles.mcqOptionActive : ""}`}
-                              onClick={() => {
-                                setMcqAnswers((prev) => ({ ...prev, [q.id]: opt.value }));
-                                const nextQ = HUMANIZED_AUTHORITY_MCQS[index + 1];
-                                if (nextQ) setOpenMcq(nextQ.id);
-                              }}
-                            >
-                              <strong>{opt.label}</strong>
-                              <small>{opt.hint}</small>
-                            </button>
-                          );
-                        })}
-
-                        <div className={styles.field} style={{ paddingTop: 6 }}>
+                        {/* Written Input Placed Prominently First */}
+                        <div className={styles.field} style={{ paddingBottom: 6 }}>
                           <label htmlFor={`custom-${q.id}`}>{q.customLabel}</label>
                           {q.id === "q5_hours" ? (
                             <input
@@ -254,7 +283,7 @@ export default function AuthorityView() {
                                 min={0}
                                 max={1000000}
                                 className={styles.input}
-                                placeholder="Budget USD (e.g. 300)"
+                                placeholder="Budget USD (e.g. 50)"
                                 value={customAnswers.q6_budget_custom ?? ""}
                                 onChange={(e) => {
                                   const val = e.target.value ? Number(e.target.value) : undefined;
@@ -266,7 +295,7 @@ export default function AuthorityView() {
                                 min={1}
                                 max={60}
                                 className={styles.input}
-                                placeholder="Months (e.g. 6)"
+                                placeholder="Months (e.g. 3)"
                                 value={customAnswers.q6_horizon_custom ?? ""}
                                 onChange={(e) => {
                                   const val = e.target.value ? Number(e.target.value) : undefined;
@@ -279,10 +308,7 @@ export default function AuthorityView() {
                               id={`custom-${q.id}`}
                               className={styles.input}
                               placeholder={q.customPlaceholder}
-                              value={
-                                (customAnswers[`${q.id}_custom` as keyof AuthorityCustomInputs] as string | undefined) ??
-                                ""
-                              }
+                              value={String(customAnswers[customKey] ?? "")}
                               onChange={(e) =>
                                 setCustomAnswers((prev) => ({
                                   ...prev,
@@ -292,22 +318,30 @@ export default function AuthorityView() {
                             />
                           )}
                         </div>
+
+                        {q.options.map((opt) => {
+                          const selected = chosenValue === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              className={`${styles.mcqOptionBtn} ${selected ? styles.mcqOptionActive : ""}`}
+                              onClick={() => {
+                                setMcqAnswers((prev) => ({ ...prev, [q.id]: opt.value }));
+                                const nextQ = HUMANIZED_AUTHORITY_MCQS[index + 1];
+                                if (nextQ) setOpenMcq(nextQ.id);
+                              }}
+                            >
+                              <strong>{opt.label}</strong>
+                              <small>{opt.hint}</small>
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
                 );
               })}
-
-              <div className={styles.field}>
-                <label htmlFor="auth-evidence-note">Optional proof note</label>
-                <input
-                  id="auth-evidence-note"
-                  className={styles.input}
-                  value={evidenceNote}
-                  onChange={(e) => setEvidenceNote(e.target.value)}
-                  placeholder="Example: cut weekly CSV cleanup from 6 hours to 10 minutes"
-                />
-              </div>
 
               <div className={styles.actionsRow}>
                 <button
@@ -317,11 +351,11 @@ export default function AuthorityView() {
                   disabled={generating}
                 >
                   <span aria-hidden="true">👑</span>
-                  <span>{generating ? "Generating..." : "Generate Authority"}</span>
+                  <span>{generating ? "Building..." : "Build My Authority"}</span>
                 </button>
                 {authority && (
                   <button type="button" className={styles.softBtn} onClick={handleApplyToWorkspace}>
-                    <span>Open in Workspace</span>
+                    <span>Open Workspace with My Setup</span>
                     <ArrowRight size={14} aria-hidden="true" />
                   </button>
                 )}
@@ -329,10 +363,10 @@ export default function AuthorityView() {
             </div>
           </div>
 
-                  {/* Right: 4-Part Intake Breakdown + Capability Intersections */}
+          {/* Right: Per-User Breakdown + Capability Intersections */}
           <div className={styles.card}>
             <div className={styles.cardHeader}>
-              <h2>👑 Intake Breakdown &amp; Capability Intersections</h2>
+              <h2>👑 Your Authority &amp; Skill Intersections</h2>
               {authority && (
                 <button type="button" className={styles.softBtn} onClick={handleApplyToWorkspace}>
                   <span>Use in Workspace</span>
@@ -346,10 +380,10 @@ export default function AuthorityView() {
 
               {!authority ? (
                 <div className={styles.heroBox}>
-                  <h3>Click Generate Authority or choose a focus pill</h3>
+                  <h3>Your personalized setup appears here</h3>
                   <p>
-                    Your answers break down into four parts (Capability, Context, Constraints, and Evidence) and
-                    highlight skill combinations you can take straight into the Workspace.
+                    Fill in your own skills and background on the left, then click <strong>Build My Authority</strong> to
+                    see your 4-part intake breakdown and skill intersections.
                   </p>
                 </div>
               ) : (
@@ -365,7 +399,7 @@ export default function AuthorityView() {
                     </div>
                   </div>
 
-                  {/* Toggleable Proposal Section 6.b: 4-Part Intake Breakdown */}
+                  {/* Toggleable 4-Part Intake Breakdown */}
                   <div className={styles.mcqCard}>
                     <button
                       type="button"
@@ -375,7 +409,7 @@ export default function AuthorityView() {
                     >
                       <span className={styles.mcqQText}>
                         <small>Intake Summary</small>
-                        <strong>4-Part Intake Breakdown (Capability · Context · Constraints · Evidence)</strong>
+                        <strong>4-Part Breakdown (Skills · Background · Constraints · Proof)</strong>
                       </span>
                       <span className={`${styles.toggleArrowBadge} ${showIntakeToggle ? styles.toggleArrowBadgeOpen : ""}`}>
                         <ChevronRight size={14} aria-hidden="true" />
@@ -385,7 +419,7 @@ export default function AuthorityView() {
                       <div className={styles.mcqOptions}>
                         <div className={styles.intakeGrid}>
                           <div className={styles.intakeCard}>
-                            <h4>{authority.intake_breakdown.capability?.title || "1. Capability"}</h4>
+                            <h4>{authority.intake_breakdown.capability?.title || "1. Skills & Strengths"}</h4>
                             <div className={styles.chipList}>
                               {(authority.intake_breakdown.capability?.detected_skills || []).map((sk) => (
                                 <span key={sk} className={styles.chip}>
@@ -396,29 +430,29 @@ export default function AuthorityView() {
                           </div>
 
                           <div className={styles.intakeCard}>
-                            <h4>{authority.intake_breakdown.context?.title || "2. Context"}</h4>
+                            <h4>{authority.intake_breakdown.context?.title || "2. Background & Buyers"}</h4>
                             <p>
-                              <strong>Buyers:</strong> {authority.intake_breakdown.context?.target_buyers}
+                              <strong>Who:</strong> {authority.intake_breakdown.context?.target_buyers}
                             </p>
                             <p>
-                              <strong>Channel:</strong> {authority.intake_breakdown.context?.preferred_channel}
+                              <strong>Reach:</strong> {authority.intake_breakdown.context?.preferred_channel}
                             </p>
                           </div>
 
                           <div className={styles.intakeCard}>
-                            <h4>{authority.intake_breakdown.constraints?.title || "3. Constraints"}</h4>
+                            <h4>{authority.intake_breakdown.constraints?.title || "3. Time & Budget"}</h4>
                             <p>
                               {authority.available_hours} hours per week, ${authority.budget_usd} budget,{" "}
                               {authority.time_horizon_months} month horizon.
                             </p>
                             <p>
-                              Checks flagged:{" "}
+                              Scope notes:{" "}
                               <strong>{authority.intake_breakdown.constraints?.feasibility_flags ?? 0}</strong>
                             </p>
                           </div>
 
                           <div className={styles.intakeCard}>
-                            <h4>{authority.intake_breakdown.evidence?.title || "4. Evidence"}</h4>
+                            <h4>{authority.intake_breakdown.evidence?.title || "4. Proof Today"}</h4>
                             <p>{authority.intake_breakdown.evidence?.readiness}</p>
                             <p>
                               <strong>Status:</strong> {authority.intake_breakdown.evidence?.verification_status}
@@ -438,7 +472,7 @@ export default function AuthorityView() {
                       onClick={() => setShowIntersectionsToggle((v) => !v)}
                     >
                       <span className={styles.mcqQText}>
-                        <small>Intersection Miner</small>
+                        <small>Unique Combinations</small>
                         <strong style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                           <GitMerge size={14} aria-hidden="true" />
                           <span>Capability Intersections ({authority.capability_intersections.length})</span>
@@ -472,7 +506,6 @@ export default function AuthorityView() {
                     )}
                   </div>
 
-                  {/* Contradictions if any */}
                   {authority.contradictions.length > 0 && (
                     <div className={styles.field}>
                       <label>Scope Check Notes ({authority.contradictions.length})</label>
@@ -484,7 +517,7 @@ export default function AuthorityView() {
                     </div>
                   )}
 
-                  {/* Collapsible Fig. 2 Handoff Pipeline */}
+                  {/* Collapsible Processing Steps */}
                   <div className={styles.mcqCard}>
                     <button
                       type="button"
@@ -496,7 +529,7 @@ export default function AuthorityView() {
                         <small>Workflow Trace</small>
                         <strong style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                           <Layers size={14} aria-hidden="true" />
-                          <span>Intake Processing Steps ({authority.fig2_handoff_stages.length})</span>
+                          <span>Setup Processing Steps ({authority.fig2_handoff_stages.length})</span>
                         </strong>
                       </span>
                       <span className={`${styles.toggleArrowBadge} ${showStages ? styles.toggleArrowBadgeOpen : ""}`}>

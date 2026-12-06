@@ -7,76 +7,90 @@ from src.agentic_os.schemas.corpus import OutcomeCategory
 from src.agentic_os.schemas.profile import (
     CapabilityCluster,
     CapabilityIntersection,
+    CapabilityItem,
     ContradictionFlag,
+    ProficiencyLevel,
 )
 
 
-CATEGORY_PRESETS: Dict[str, Dict[str, Any]] = {
-    "WORKFLOW_AUTOMATION": {
-        "label": "Workflow automation",
-        "bio": "Senior backend engineer experienced in internal APIs and B2B workflow automation",
-        "skills_text": "python, fastapi, n8n, docker, postgresql, webhooks",
-        "buyer": "Operations leads tired of manual handoffs between tools",
-        "promise": "Turn repetitive weekly copy-paste work into reliable background automations.",
+ROLE_PRESETS: Dict[str, Dict[str, Any]] = {
+    "STUDENT": {
+        "label": "Student & Early Builder",
+        "category": "DEVELOPER_TOOLING",
+        "bio": "Student building practical notes, study aids, or small tools for peers",
+        "skills_text": "research summaries, study guides, templates, organization",
+        "buyer": "Classmates, junior learners, or study groups needing clearer guides",
+        "promise": "Turn messy notes and tough concepts into simple guides people can use right away.",
     },
-    "DATA_ETL_PIPELINES": {
-        "label": "Data & ETL pipelines",
-        "bio": "Data engineer focused on reliable pipelines, reporting warehouses, and messy CSV cleanup",
-        "skills_text": "sql, dbt, python, airflow, postgresql, etl",
-        "buyer": "Teams stuck waiting days for manual spreadsheets and broken reports",
-        "promise": "Give teams clean daily numbers without manual CSV cleanup.",
+    "TEACHER_EDUCATOR": {
+        "label": "Teacher & Educator",
+        "category": "WORKFLOW_AUTOMATION",
+        "bio": "Teacher or tutor helping students understand hard topics faster",
+        "skills_text": "teaching, lesson planning, practice quizzes, mentoring",
+        "buyer": "Students, parents, or instructors looking for better practice packs and worksheets",
+        "promise": "Turn your classroom lessons and explanations into reusable practice kits and workshops.",
     },
-    "COMPLIANCE_SECURITY": {
-        "label": "Compliance & security",
-        "bio": "Security and cloud engineer focused on access controls, audit prep, and safe infrastructure",
-        "skills_text": "soc2, iam, terraform, aws, docker, python",
-        "buyer": "Growing software companies preparing for enterprise security reviews",
-        "promise": "Cut security questionnaire delays with reusable audit checklists and cloud guardrails.",
+    "CREATOR_DESIGNER": {
+        "label": "Design & Content",
+        "category": "DEVELOPER_TOOLING",
+        "bio": "Designer or writer creating visuals, layouts, or clear brand stories",
+        "skills_text": "graphic design, writing, editing, storytelling",
+        "buyer": "Small founders and teams struggling to explain their work clearly",
+        "promise": "Package your templates and layouts so businesses look trustworthy in hours instead of weeks.",
     },
-    "DEVELOPER_TOOLING": {
-        "label": "Developer tooling",
-        "bio": "Platform engineer building CLIs, internal SDKs, and fast release pipelines",
-        "skills_text": "typescript, cli, sdk, ci/cd, docker, python",
-        "buyer": "Engineering teams losing release hours to slow scripts and fragile builds",
-        "promise": "Package repetitive engineering tasks into one clean CLI or starter kit.",
+    "SOFTWARE_DATA": {
+        "label": "Software & Tech",
+        "category": "WORKFLOW_AUTOMATION",
+        "bio": "Builder creating automations, scripts, reports, or internal tools",
+        "skills_text": "scripting, automation, spreadsheets, troubleshooting",
+        "buyer": "Small teams spending too many hours on manual copy-paste tasks",
+        "promise": "Replace slow manual steps with dependable checklists, scripts, and simple tools.",
+    },
+    "BUSINESS_OPS": {
+        "label": "Operations & Coaching",
+        "category": "COMPLIANCE_SECURITY",
+        "bio": "Organizer or specialist keeping people, schedules, or operations on track",
+        "skills_text": "client onboarding, scheduling, process checklists, communication",
+        "buyer": "Busy teams losing clients because follow-ups and tasks fall through the cracks",
+        "promise": "Give teams a clear repeatable playbook so every client step runs smoothly.",
     },
 }
 
 INTERSECTION_EXTRA_SKILLS: Dict[str, Dict[str, str]] = {
-    "apis_webhooks": {
-        "label": "APIs and background workers",
-        "skills": "fastapi, webhooks, rag",
-        "angle": "Combine API orchestration with reliable error recovery so automations keep running overnight.",
+    "writing_clarity": {
+        "label": "Clear writing and guides",
+        "skills": "step-by-step guides, clear explanations",
+        "angle": "Pair what you know with simple step-by-step guides so anyone can follow along.",
     },
-    "data_reports": {
-        "label": "Data cleanup and reporting",
-        "skills": "sql, etl, postgresql",
-        "angle": "Pair clean data tables with workflow triggers so buyers see real numbers right away.",
+    "templates_kits": {
+        "label": "Reusable templates and checklists",
+        "skills": "reusable templates, checklists",
+        "angle": "Turn repeatable help into starter kits clients can use without extra hand-holding.",
     },
-    "security_guardrails": {
-        "label": "Access control and audit logs",
-        "skills": "soc2, iso, docker",
-        "angle": "Add permission checks and clear logs so cautious buyers feel safe adopting your system.",
+    "automation_tools": {
+        "label": "Digital tools and spreadsheets",
+        "skills": "spreadsheets, simple automation",
+        "angle": "Automate repetitive prep work so buyers get faster results with fewer mistakes.",
     },
-    "self_serve_kits": {
-        "label": "Self-serve setup kits and CLIs",
-        "skills": "typescript, docker, llm",
-        "angle": "Package your code as a starter kit buyers can install and inspect without a long call.",
+    "one_on_one": {
+        "label": "Coaching and feedback",
+        "skills": "live feedback, troubleshooting",
+        "angle": "Combine hands-on reviews with clear feedback so learners or teams move past blockers quickly.",
     },
 }
 
 EVIDENCE_LEVEL_NOTES: Dict[str, str] = {
-    "client_work": "Working projects already built for employers or past clients",
-    "fixed_costly_bug": "Solved a real expensive failure or slow manual job at least once",
-    "playbooks_audits": "Existing technical notes, checklists, or team training material",
-    "skills_ready": "Strong core skills ready for a small first buyer pilot",
+    "client_work": "Real work or lessons already delivered for people",
+    "fixed_costly_bug": "Helped someone solve a painful problem at least once",
+    "playbooks_audits": "Notes, worksheets, or guides others still rely on",
+    "skills_ready": "Ready to offer a free small test to gather your first win",
 }
 
 CHANNEL_FIT_NOTES: Dict[str, str] = {
-    "direct_outreach": "WhatsApp, LinkedIn, or Gmail messages replying to real complaints",
-    "teardowns": "Short written breakdowns on Substack, Reddit, or LinkedIn",
-    "referrals": "Warm introductions from engineers and managers you worked with",
-    "starter_kit": "Simple one-page diagnostic preview that lets buyers test safely",
+    "direct_outreach": "Direct messages on WhatsApp, Gmail, or LinkedIn",
+    "teardowns": "Short helpful examples shared on Reddit, Substack, or LinkedIn",
+    "referrals": "Word-of-mouth introductions from peers, classmates, or colleagues",
+    "starter_kit": "A simple free starter checklist or sample preview",
 }
 
 HOURS_MAP: Dict[str, float] = {
@@ -116,7 +130,7 @@ class AuthorityProfileArtifact(BaseModel):
 
 
 class AuthorityBuilderAgent:
-    """Turns MCQ intake choices and custom typed inputs into structured Capability Intersections & Intake Breakdown."""
+    """Turns written answers and MCQ choices from any user (student, teacher, creator, developer) into Capability Intersections."""
 
     def build_authority(
         self,
@@ -134,15 +148,28 @@ class AuthorityBuilderAgent:
         answers = dict(mcq_answers or {})
         custom = dict(custom_answers or {})
 
-        focus_key = category_override or answers.get("q1_focus", "WORKFLOW_AUTOMATION")
+        focus_key = (answers.get("q1_focus") or "STUDENT").upper()
+        # Support both general role keys and legacy OutcomeCategory keys cleanly
+        preset = ROLE_PRESETS.get(focus_key)
+        if preset is None:
+            preset = {
+                "WORKFLOW_AUTOMATION": ROLE_PRESETS["SOFTWARE_DATA"],
+                "DATA_ETL_PIPELINES": ROLE_PRESETS["SOFTWARE_DATA"],
+                "COMPLIANCE_SECURITY": ROLE_PRESETS["BUSINESS_OPS"],
+                "DEVELOPER_TOOLING": ROLE_PRESETS["CREATOR_DESIGNER"],
+            }.get(focus_key, ROLE_PRESETS["STUDENT"])
+
+        raw_cat = category_override or preset["category"]
         try:
-            cat_enum = OutcomeCategory(focus_key)
+            cat_enum = OutcomeCategory(raw_cat)
         except Exception:
             cat_enum = OutcomeCategory.WORKFLOW_AUTOMATION
-        preset = CATEGORY_PRESETS.get(cat_enum.value, CATEGORY_PRESETS["WORKFLOW_AUTOMATION"])
 
-        pair_key = answers.get("q2_pair", "apis_webhooks")
-        pair_meta = INTERSECTION_EXTRA_SKILLS.get(pair_key, INTERSECTION_EXTRA_SKILLS["apis_webhooks"])
+        pair_key = answers.get("q2_pair", "writing_clarity")
+        pair_meta = INTERSECTION_EXTRA_SKILLS.get(
+            pair_key,
+            INTERSECTION_EXTRA_SKILLS.get("writing_clarity"),
+        )
 
         evidence_key = answers.get("q3_proof", "client_work")
         channel_key = answers.get("q4_channel", "direct_outreach")
@@ -170,21 +197,29 @@ class AuthorityBuilderAgent:
             else (int(custom_horizon) if custom_horizon is not None else default_horizon)
         )
 
+        role_written = str(custom.get("role_summary") or "").strip()
+        target_buyer_written = str(custom.get("target_buyer_custom") or "").strip()
         custom_focus_txt = str(custom.get("q1_focus_custom") or "").strip()
         custom_pair_txt = str(custom.get("q2_pair_custom") or "").strip()
         custom_proof_txt = str(custom.get("q3_proof_custom") or "").strip()
         custom_channel_txt = str(custom.get("q4_channel_custom") or "").strip()
 
-        bio = (bio_override or "").strip() or (custom_focus_txt if custom_focus_txt else preset["bio"])
-        raw_base_skills = skills_override or (custom_focus_txt if custom_focus_txt else preset["skills_text"])
-        raw_pair_skills = custom_pair_txt if custom_pair_txt else pair_meta["skills"]
-        base_skills = [s.strip() for s in raw_base_skills.replace(";", ",").split(",") if s.strip()]
-        extra_skills = [s.strip() for s in raw_pair_skills.replace(";", ",").split(",") if s.strip()]
+        # Respect what THIS user wrote above any generic preset
+        domain_label = role_written or preset["label"]
+        bio = (bio_override or "").strip() or (
+            f"{role_written}: {custom_focus_txt}" if role_written and custom_focus_txt else (custom_focus_txt or role_written or preset["bio"])
+        )
+
+        raw_primary = skills_override or custom_focus_txt or preset["skills_text"]
+        raw_secondary = custom_pair_txt or pair_meta["skills"]
+        primary_tokens = [s.strip() for s in raw_primary.replace(";", ",").split(",") if s.strip()]
+        secondary_tokens = [s.strip() for s in raw_secondary.replace(";", ",").split(",") if s.strip()]
+
         merged_skills: List[str] = []
-        for s in [*base_skills, *extra_skills]:
+        for s in [*primary_tokens, *secondary_tokens]:
             if s.lower() not in [m.lower() for m in merged_skills]:
                 merged_skills.append(s)
-        skills_text = ", ".join(merged_skills[:8])
+        skills_text = ", ".join(merged_skills[:10])
 
         profiler = ProfilerAgent()
         decomp_pipeline = DecompositionPipeline()
@@ -196,11 +231,40 @@ class AuthorityBuilderAgent:
             available_hours=hours,
             budget_usd=budget,
             time_horizon_months=horizon,
-            industry=preset["label"],
+            industry=domain_label,
         )
+
+        # Ensure non-technical / written skills (student, teacher, artist, coach, anyone) become real Capabilities
+        existing_lower = {c.name.lower() for c in profile.capabilities}
+        for tok in primary_tokens:
+            if not any(tok.lower() in ex for ex in existing_lower):
+                profile.capabilities.append(
+                    CapabilityItem(
+                        name=tok[:1].upper() + tok[1:],
+                        category=f"Core Domain ({domain_label})",
+                        proficiency=ProficiencyLevel.ADVANCED,
+                        proof=custom_proof_txt or "Provided by user during onboarding",
+                        years_experience=1.0,
+                    )
+                )
+                existing_lower.add(tok.lower())
+
+        for tok in secondary_tokens:
+            if not any(tok.lower() in ex for ex in existing_lower):
+                profile.capabilities.append(
+                    CapabilityItem(
+                        name=tok[:1].upper() + tok[1:],
+                        category="Paired Strength",
+                        proficiency=ProficiencyLevel.INTERMEDIATE,
+                        proof="Paired capability selected by user",
+                        years_experience=1.0,
+                    )
+                )
+                existing_lower.add(tok.lower())
+
         decomp = decomp_pipeline.process(profile)
 
-        # Build explicit 4-part Intake Breakdown (Capability, Context, Constraints, Evidence)
+        target_buyers = target_buyer_written or preset["buyer"]
         evidence_summary = (
             evidence_note.strip()
             or custom_proof_txt
@@ -212,81 +276,78 @@ class AuthorityBuilderAgent:
 
         intake_breakdown: Dict[str, Any] = {
             "capability": {
-                "title": "1. Capability (What you can build)",
+                "title": "1. Skills & Strengths (What you bring)",
                 "detected_skills": [c.name for c in profile.capabilities],
                 "cluster_count": len(decomp.clusters),
                 "intersection_count": len(decomp.intersections),
             },
             "context": {
-                "title": "2. Context (Who you help and where)",
+                "title": "2. Background & Buyers (Who you help)",
                 "role": bio,
-                "market_category": preset["label"],
-                "target_buyers": preset["buyer"],
+                "market_category": domain_label,
+                "target_buyers": target_buyers,
                 "preferred_channel": channel_summary,
             },
             "constraints": {
-                "title": "3. Constraints (Realistic weekly limits)",
+                "title": "3. Weekly Time & Budget",
                 "hours_per_week": hours,
                 "budget_usd": budget,
                 "time_horizon_months": horizon,
                 "feasibility_flags": len(decomp.contradictions),
             },
             "evidence": {
-                "title": "4. Evidence (Proof you have today)",
+                "title": "4. Proof Today",
                 "readiness": evidence_summary,
                 "verification_status": (
-                    "Strong starter proof from past builds"
-                    if evidence_key in ("client_work", "fixed_costly_bug")
-                    else "Start with one small free diagnostic audit to gather public proof"
+                    "Backed by real work or examples"
+                    if custom_proof_txt or evidence_key in ("client_work", "fixed_costly_bug")
+                    else "Ready for a quick first test to gather public proof"
                 ),
             },
         }
 
         fig2_handoff_stages = [
             {
-                "stage": "Profile Input",
+                "stage": "Your Inputs",
                 "status": "Done",
                 "detail": f"Collected {len(merged_skills)} skills, {hours:g}h/wk, ${budget:g} budget, {horizon}mo.",
             },
             {
-                "stage": "Decomposition Agent",
+                "stage": "Skill Grouping",
                 "status": "Done",
-                "detail": f"Parsed {len(profile.capabilities)} structured capabilities from your background.",
+                "detail": f"Organized into {len(profile.capabilities)} skills across {len(decomp.clusters)} groups.",
             },
             {
-                "stage": "Clustering Agent",
+                "stage": "Skill Intersections",
                 "status": "Done",
-                "detail": f"Grouped skills into {len(decomp.clusters)} domain clusters.",
+                "detail": f"Found {len(decomp.intersections)} unique combinations from your background.",
             },
             {
-                "stage": "Intersection Miner",
-                "status": "Done",
-                "detail": f"Found {len(decomp.intersections)} harder-to-copy skill combinations.",
-            },
-            {
-                "stage": "Contradiction Checker",
+                "stage": "Realism Check",
                 "status": "Attention" if decomp.contradictions else "Clear",
                 "detail": (
-                    f"Flagged {len(decomp.contradictions)} time/budget mismatch(es) for realistic scoping."
+                    f"{len(decomp.contradictions)} scope note(s) flagged based on your hours and budget."
                     if decomp.contradictions
-                    else "Hours, budget, and timeline fit cleanly together."
+                    else "Your time, budget, and timeline fit together smoothly."
                 ),
             },
             {
-                "stage": "Final Handoff",
+                "stage": "Workspace Ready",
                 "status": "Ready",
-                "detail": "Ready to pre-fill Founder Workspace with validated profile and intersections.",
+                "detail": f"Workspace pre-filled for {domain_label}.",
             },
         ]
 
-        # Plain humanized Authority positioning (no AI cliches, no dashes)
         name_label = founder_name.strip() or "Founder"
         pair_label = custom_pair_txt or pair_meta["label"]
-        authority_title = f"{preset['label']} Specialist ({pair_label})"
+        authority_title = f"{domain_label} · {pair_label}"
+        promise_line = (
+            f"Combines {', '.join(primary_tokens[:3])} with {pair_label.lower()} to help {target_buyers.lower()}."
+        )
         authority_statement = (
-            f"{name_label} helps {preset['buyer'].lower()}. "
-            f"{preset['promise']} {pair_meta['angle']} "
-            f"Proof today: {evidence_summary.lower()}."
+            f"{name_label} brings {bio}. "
+            f"{promise_line} "
+            f"Proof today: {evidence_summary}."
         )
 
         return AuthorityProfileArtifact(
@@ -294,7 +355,7 @@ class AuthorityBuilderAgent:
             authority_statement=authority_statement,
             founder_name=name_label,
             category=cat_enum.value,
-            category_label=preset["label"],
+            category_label=domain_label,
             bio=bio,
             skills_text=skills_text,
             available_hours=hours,

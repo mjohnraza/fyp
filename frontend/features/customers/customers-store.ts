@@ -1,4 +1,5 @@
 export type CustomerStatus = "Discovery" | "Diagnosing" | "Serving Asset" | "Retained";
+export type CustomerInterestStage = "Interested" | "Considering" | "Not Interested";
 
 export type CustomerProfile = {
   customer_id: string;
@@ -12,6 +13,11 @@ export type CustomerProfile = {
   root_cause: string;
   solution_offer: string;
   status: CustomerStatus;
+  interest_stage?: CustomerInterestStage;
+  before_obstacle?: string;
+  during_obstacle?: string;
+  after_obstacle?: string;
+  capability_relief?: string;
   notes: string;
   source_turn_id?: string | null;
   created_at?: string;

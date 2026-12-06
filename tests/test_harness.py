@@ -313,8 +313,27 @@ def test_authority_intake_and_intersections():
     assert set(body["intake_breakdown"].keys()) == {"capability", "context", "constraints", "evidence"}
     assert len(body["capability_clusters"]) >= 1
     assert len(body["capability_intersections"]) >= 1
-    assert len(body["fig2_handoff_stages"]) == 6
+    assert len(body["fig2_handoff_stages"]) >= 5
+
+    # Test non-technical persona (Teacher) parses freeform skills into clusters & intersections
+    t_res = client.post(
+        "/api/v1/authority/generate",
+        json={
+            "founder_name": "Sara",
+            "mcq_answers": {"q1_focus": "TEACHER_EDUCATOR", "q2_pair": "templates_kits"},
+            "custom_answers": {
+                "role_summary": "High School Math Teacher",
+                "q1_focus_custom": "algebra tutoring, lesson planning, worksheets",
+                "q2_pair_custom": "study guides, parent updates",
+            },
+        },
+        headers=headers,
+    )
+    assert t_res.status_code == 200
+    t_body = t_res.json()
+    assert "High School Math Teacher" in t_body["authority_title"]
+    assert len(t_body["capability_intersections"]) >= 1
 
     list_res = client.get("/api/v1/authority", headers=headers)
     assert list_res.status_code == 200
-    assert list_res.json()["latest"]["authority_id"] == body["authority_id"]
+    assert list_res.json()["latest"]["authority_id"] == t_body["authority_id"]

@@ -7,6 +7,8 @@ export interface AuthorityMcqOption {
 }
 
 export interface AuthorityCustomInputs {
+  role_summary: string;
+  target_buyer_custom: string;
   q1_focus_custom: string;
   q2_pair_custom: string;
   q3_proof_custom: string;
@@ -17,6 +19,8 @@ export interface AuthorityCustomInputs {
 }
 
 export const DEFAULT_CUSTOM_ANSWERS: AuthorityCustomInputs = {
+  role_summary: "",
+  target_buyer_custom: "",
   q1_focus_custom: "",
   q2_pair_custom: "",
   q3_proof_custom: "",
@@ -25,7 +29,7 @@ export const DEFAULT_CUSTOM_ANSWERS: AuthorityCustomInputs = {
 
 export interface AuthorityMcqQuestion {
   id: string;
-  pillar: "Context" | "Capability Intersection" | "Evidence" | "Channel" | "Constraints";
+  pillar: "Background" | "Skills & Pairing" | "Who & Proof" | "Reach" | "Time & Budget";
   question: string;
   customLabel: string;
   customPlaceholder: string;
@@ -35,187 +39,192 @@ export interface AuthorityMcqQuestion {
 export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
   {
     id: "q1_focus",
-    pillar: "Context",
-    question: "Which kind of work do people ask you to build most often?",
-    customLabel: "Or type your own main skills",
-    customPlaceholder: "Example: Next.js, Stripe billing, PostgreSQL",
+    pillar: "Background",
+    question: "Who are you, and what skills or subjects do you know well?",
+    customLabel: "Write your main skills or topics (required or pick below)",
+    customPlaceholder: "Example: math tutoring, lesson plans, Excel, video editing, or Python",
     options: [
       {
-        value: "WORKFLOW_AUTOMATION",
-        label: "Workflow automation",
-        hint: "Python, FastAPI, n8n, Docker, webhooks",
+        value: "STUDENT",
+        label: "Student or recent grad",
+        hint: "Notes, study guides, coding projects, research help",
       },
       {
-        value: "DATA_ETL_PIPELINES",
-        label: "Data and ETL pipelines",
-        hint: "SQL, dbt, Python, Airflow",
+        value: "TEACHER_EDUCATOR",
+        label: "Teacher, tutor, or mentor",
+        hint: "Lessons, practice sheets, exam prep, workshops",
       },
       {
-        value: "COMPLIANCE_SECURITY",
-        label: "Compliance and security",
-        hint: "SOC2, IAM, Terraform, AWS",
+        value: "CREATOR_DESIGNER",
+        label: "Designer, writer, or creator",
+        hint: "Layouts, editing, copywriting, clean presentations",
       },
       {
-        value: "DEVELOPER_TOOLING",
-        label: "Developer tooling",
-        hint: "TypeScript CLI, SDKs, CI/CD",
+        value: "SOFTWARE_DATA",
+        label: "Tech, data, or automation builder",
+        hint: "Scripts, dashboards, web apps, workflow fixes",
+      },
+      {
+        value: "BUSINESS_OPS",
+        label: "Operations, service, or organizer",
+        hint: "Scheduling, checklists, client onboarding, admin help",
       },
     ],
   },
   {
     id: "q2_pair",
-    pillar: "Capability Intersection",
-    question: "Which second skill pairs well with your main work?",
-    customLabel: "Or type a second skill to pair",
-    customPlaceholder: "Example: Webhooks, Slack bots, audit logs",
+    pillar: "Skills & Pairing",
+    question: "What second skill pairs well with your main skill?",
+    customLabel: "Write a second skill or hobby to combine",
+    customPlaceholder: "Example: clear writing, Canva slides, Excel sheets, public speaking",
     options: [
       {
-        value: "apis_webhooks",
-        label: "Connecting APIs and background jobs",
-        hint: "Helps automations recover cleanly when services go down",
+        value: "writing_clarity",
+        label: "Explaining complex things simply",
+        hint: "Turns deep knowledge into guides anyone can follow",
       },
       {
-        value: "data_reports",
-        label: "Cleaning messy tables and daily reports",
-        hint: "Turns raw logs and spreadsheets into clear numbers",
+        value: "templates_kits",
+        label: "Making reusable templates or checklists",
+        hint: "Lets people use your method without extra meetings",
       },
       {
-        value: "security_guardrails",
-        label: "Access checks and clear audit logs",
-        hint: "Gives cautious buyers safe permission boundaries",
+        value: "automation_tools",
+        label: "Spreadsheets or digital tools",
+        hint: "Saves hours of manual prep for you and buyers",
       },
       {
-        value: "self_serve_kits",
-        label: "Packaging code into clean starter kits",
-        hint: "Lets buyers install and test your work quickly",
+        value: "one_on_one",
+        label: "Hands-on coaching and feedback",
+        hint: "Helps people fix mistakes directly with you",
       },
     ],
   },
   {
     id: "q3_proof",
-    pillar: "Evidence",
-    question: "What proof of your work can you show a buyer today?",
-    customLabel: "Or type a specific project or win",
-    customPlaceholder: "Example: Automated invoice matching for a local clinic",
+    pillar: "Who & Proof",
+    question: "Who do you want to help, and what proof do you have so far?",
+    customLabel: "Write a past result, project, or example (even a small one)",
+    customPlaceholder: "Example: helped 5 classmates pass calculus or fixed reporting at work",
     options: [
       {
         value: "client_work",
-        label: "Code or systems I built at work or for clients",
-        hint: "Strongest starting point for outreach",
+        label: "I already helped people, students, or clients",
+        hint: "Great starting proof you can reference right away",
       },
       {
         value: "fixed_costly_bug",
-        label: "A specific expensive bug or slow job I already fixed",
-        hint: "Easy for buyers to understand right away",
+        label: "I solved a frustrating problem at school or work",
+        hint: "Easy story to share with others facing the same issue",
       },
       {
         value: "playbooks_audits",
-        label: "Checklists, audits, or guides teammates still use",
-        hint: "Turns cleanly into a starter diagnostic",
+        label: "I created notes, guides, or tools others use",
+        hint: "Clean base for your first helpful offer",
       },
       {
         value: "skills_ready",
-        label: "I know the tools well and need my first buyer case",
-        hint: "Start with a small free check to build proof fast",
+        label: "Starting fresh and ready to help my first person",
+        hint: "Begin with one small free review to build proof fast",
       },
     ],
   },
   {
     id: "q4_channel",
-    pillar: "Channel",
-    question: "How would you rather meet your first few buyers?",
-    customLabel: "Or type your preferred outreach channel",
-    customPlaceholder: "Example: WhatsApp groups, cold email, Discord",
+    pillar: "Reach",
+    question: "Where would you feel comfortable connecting with your first people?",
+    customLabel: "Write any community, app, or place you prefer",
+    customPlaceholder: "Example: WhatsApp groups, campus clubs, LinkedIn, Gmail",
     options: [
       {
         value: "direct_outreach",
-        label: "Direct messages on WhatsApp, Gmail, or LinkedIn",
-        hint: "Fast replies when someone mentions a real problem",
+        label: "Direct messages (WhatsApp, Gmail, or LinkedIn)",
+        hint: "Simple personal messages to people who need help",
       },
       {
         value: "teardowns",
-        label: "Short posts breaking down a common fix on Reddit or Substack",
-        hint: "Good if you enjoy teaching through examples",
+        label: "Sharing helpful tips on Reddit, Substack, or socials",
+        hint: "Show an example of your work openly",
       },
       {
         value: "referrals",
-        label: "Introductions from engineers and managers you worked with",
-        hint: "High trust with very little cold messaging",
+        label: "Friends, classmates, or coworkers",
+        hint: "Warm introductions from people who already trust you",
       },
       {
         value: "starter_kit",
-        label: "Sharing a small free diagnostic checklist or template",
-        hint: "Lets buyers see how you think before a call",
+        label: "A small free starter checklist or sample guide",
+        hint: "Let people try your approach safely first",
       },
     ],
   },
   {
     id: "q5_hours",
-    pillar: "Constraints",
-    question: "How many hours each week can you put into building and talking to buyers?",
+    pillar: "Time & Budget",
+    question: "How many hours a week can you spend on this?",
     customLabel: "Or type exact hours per week",
-    customPlaceholder: "Example: 12",
+    customPlaceholder: "Example: 10",
     options: [
       {
         value: "5_10",
         label: "5 to 10 hours a week",
-        hint: "Best kept to one small repeatable template or audit",
+        hint: "Best kept to a small template or focused service",
       },
       {
         value: "15",
         label: "About 15 hours a week",
-        hint: "Good pace for a focused weekly build and outreach loop",
+        hint: "Balanced weekly pace alongside study or work",
       },
       {
         value: "25_35",
         label: "25 to 35 hours a week",
-        hint: "Enough room for custom pilot setups and quick iterations",
+        hint: "Solid room to talk to people and build quickly",
       },
       {
         value: "40_plus",
-        label: "40 hours or more a week",
-        hint: "Full focus on product delivery and buyer interviews",
+        label: "40 hours or more",
+        hint: "Full-time focus",
       },
     ],
   },
   {
     id: "q6_budget",
-    pillar: "Constraints",
-    question: "What starting budget and timeline feel comfortable right now?",
+    pillar: "Time & Budget",
+    question: "What starting budget and timeline work best for you?",
     customLabel: "Or enter budget (USD) and months",
-    customPlaceholder: "Budget USD (e.g. 300)",
+    customPlaceholder: "Budget USD (e.g. 50)",
     options: [
       {
         value: "lean_0_200",
         label: "$0 to $200 over 3 months",
-        hint: "Zero ad spend, free organic channels only",
+        hint: "Zero ad spend, free tools only",
       },
       {
         value: "steady_500",
         label: "Around $500 over 6 months",
-        hint: "Covers domains, basic API tests, and small tools",
+        hint: "Light budget for basic tools or domain",
       },
       {
         value: "commit_2000",
         label: "Up to $2,000 over 9 months",
-        hint: "Room for hosted tools and wider customer testing",
+        hint: "Room for wider testing",
       },
       {
         value: "scale_5000",
-        label: "$5,000 or more over 12 months",
-        hint: "Full runway for a multi-step product rollout",
+        label: "$5,000+ over 12 months",
+        hint: "Longer growth timeline",
       },
     ],
   },
 ];
 
 export const DEFAULT_MCQ_ANSWERS: Record<string, string> = {
-  q1_focus: "WORKFLOW_AUTOMATION",
-  q2_pair: "apis_webhooks",
-  q3_proof: "client_work",
+  q1_focus: "STUDENT",
+  q2_pair: "writing_clarity",
+  q3_proof: "skills_ready",
   q4_channel: "direct_outreach",
   q5_hours: "15",
-  q6_budget: "steady_500",
+  q6_budget: "lean_0_200",
 };
 
 export interface AuthorityCluster {
@@ -244,6 +253,7 @@ export interface AuthorityContradiction {
 
 export interface AuthorityProfileRecord {
   authority_id: string;
+  user_id?: string;
   authority_title: string;
   authority_statement: string;
   founder_name: string;
@@ -292,13 +302,22 @@ export interface AuthorityProfileRecord {
   updated_at?: string;
 }
 
-const LOCAL_AUTHORITY_KEY = "agentic-os:authority:latest";
-const LOCAL_WORKSPACE_PREFILL_KEY = "agentic-os:workspace:authority-prefill";
+function localKeyForUser(userId?: string): string {
+  return `agentic-os:authority:${userId || "anon"}`;
+}
 
-export function loadLocalAuthority(): AuthorityProfileRecord | null {
+function prefillKeyForUser(userId?: string): string {
+  return `agentic-os:workspace:authority-prefill:${userId || "anon"}`;
+}
+
+export function onboardingKeyForUser(userId?: string): string {
+  return `agentic-os:authority:onboarding-done:${userId || "anon"}`;
+}
+
+export function loadLocalAuthority(userId?: string): AuthorityProfileRecord | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(LOCAL_AUTHORITY_KEY);
+    const raw = window.localStorage.getItem(localKeyForUser(userId));
     if (!raw) return null;
     return JSON.parse(raw) as AuthorityProfileRecord;
   } catch {
@@ -306,17 +325,19 @@ export function loadLocalAuthority(): AuthorityProfileRecord | null {
   }
 }
 
-export function saveLocalAuthority(record: AuthorityProfileRecord): void {
+export function saveLocalAuthority(record: AuthorityProfileRecord, userId?: string): void {
   if (typeof window === "undefined") return;
+  const uid = userId || record.user_id;
   try {
-    window.localStorage.setItem(LOCAL_AUTHORITY_KEY, JSON.stringify(record));
+    window.localStorage.setItem(localKeyForUser(uid), JSON.stringify(record));
     window.localStorage.setItem(
-      LOCAL_WORKSPACE_PREFILL_KEY,
+      prefillKeyForUser(uid),
       JSON.stringify({
         founder_name: record.founder_name,
         bio: record.bio,
         skills_text: record.skills_text,
         category: record.category,
+        category_label: record.category_label,
         available_hours: record.available_hours,
         budget_usd: record.budget_usd,
         time_horizon_months: record.time_horizon_months,
@@ -327,18 +348,19 @@ export function saveLocalAuthority(record: AuthorityProfileRecord): void {
   }
 }
 
-export function loadWorkspaceAuthorityPrefill(): {
+export function loadWorkspaceAuthorityPrefill(userId?: string): {
   founder_name: string;
   bio: string;
   skills_text: string;
   category: string;
+  category_label?: string;
   available_hours: number;
   budget_usd: number;
   time_horizon_months: number;
 } | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(LOCAL_WORKSPACE_PREFILL_KEY);
+    const raw = window.localStorage.getItem(prefillKeyForUser(userId));
     if (!raw) return null;
     return JSON.parse(raw);
   } catch {
@@ -346,37 +368,44 @@ export function loadWorkspaceAuthorityPrefill(): {
   }
 }
 
-export async function fetchLatestAuthority(): Promise<AuthorityProfileRecord | null> {
-  const local = loadLocalAuthority();
+export async function fetchLatestAuthority(userId?: string): Promise<AuthorityProfileRecord | null> {
   try {
     const res = await fetch("/api/v1/authority", {
       headers: { "X-Workspace-Request": "1" },
     });
-    if (!res.ok) return local;
+    if (!res.ok) return loadLocalAuthority(userId);
     const data = (await res.json()) as { latest?: AuthorityProfileRecord | null };
     if (data.latest) {
-      saveLocalAuthority(data.latest);
+      saveLocalAuthority(data.latest, userId);
       return data.latest;
     }
-    return local;
+    // Important: when server has NO record for this signed-in user, do not leak old cache
+    if (typeof window !== "undefined" && userId) {
+      window.localStorage.removeItem(localKeyForUser(userId));
+      window.localStorage.removeItem(prefillKeyForUser(userId));
+    }
+    return null;
   } catch {
-    return local;
+    return loadLocalAuthority(userId);
   }
 }
 
-export async function generateAndSaveAuthority(input: {
-  authority_id?: string;
-  founder_name?: string;
-  mcq_answers: Record<string, string>;
-  custom_answers?: Partial<AuthorityCustomInputs>;
-  category?: string;
-  bio?: string;
-  skills_text?: string;
-  available_hours?: number;
-  budget_usd?: number;
-  time_horizon_months?: number;
-  evidence_note?: string;
-}): Promise<AuthorityProfileRecord> {
+export async function generateAndSaveAuthority(
+  input: {
+    authority_id?: string;
+    founder_name?: string;
+    mcq_answers: Record<string, string>;
+    custom_answers?: Partial<AuthorityCustomInputs>;
+    category?: string;
+    bio?: string;
+    skills_text?: string;
+    available_hours?: number;
+    budget_usd?: number;
+    time_horizon_months?: number;
+    evidence_note?: string;
+  },
+  userId?: string
+): Promise<AuthorityProfileRecord> {
   const res = await fetch("/api/v1/authority/generate", {
     method: "POST",
     headers: {
@@ -389,6 +418,6 @@ export async function generateAndSaveAuthority(input: {
     throw new Error(`Authority generation failed (${res.status})`);
   }
   const saved = (await res.json()) as AuthorityProfileRecord;
-  saveLocalAuthority(saved);
+  saveLocalAuthority(saved, userId);
   return saved;
 }

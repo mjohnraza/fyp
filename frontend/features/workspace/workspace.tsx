@@ -39,12 +39,14 @@ import { Brand } from "../../components/site-shell";
 import { ColorHouse, ShinyHeart, ThemeToggleButton } from "../../components/theme-toggle";
 import {
   type AuthorityCustomInputs,
+  type AuthorityProfileRecord,
   DEFAULT_CUSTOM_ANSWERS,
   DEFAULT_MCQ_ANSWERS,
   fetchLatestAuthority,
   generateAndSaveAuthority,
   HUMANIZED_AUTHORITY_MCQS,
   loadWorkspaceAuthorityPrefill,
+  onboardingKeyForUser,
 } from "../authority/authority-store";
 import { fetchAllCustomers, syncCustomerToServer, type CustomerProfile } from "../customers/customers-store";
 import { loadVaultItems, upsertVaultItem, type VaultItem } from "../vault/vault-store";
@@ -71,7 +73,7 @@ import {
 import SignIn from "./sign-in";
 import styles from "./workspace.module.css";
 
-type User = { full_name: string; scopes: string[] };
+type User = { user_id?: string; full_name: string; scopes: string[] };
 type AuthOptions = { google: boolean; sandbox: boolean };
 type RunMode = "auto" | "pipeline" | "agent" | "chat";
 
@@ -207,32 +209,32 @@ const starterPresets: {
   skills_text: string;
 }[] = [
   {
-    label: "Workflow automation",
-    summary: "Python, FastAPI, n8n, Docker",
-    category: "WORKFLOW_AUTOMATION",
-    bio: "Senior backend engineer experienced in internal APIs and B2B workflow automation",
-    skills_text: "python, fastapi, n8n, docker, postgresql, webhooks",
-  },
-  {
-    label: "Data & ETL pipelines",
-    summary: "SQL, dbt, Python, Airflow",
-    category: "DATA_ETL_ANALYTICS",
-    bio: "Analytics engineer who has built multi-source warehouse syncs for SaaS teams",
-    skills_text: "python, sql, dbt, airflow, pandas, snowflake",
-  },
-  {
-    label: "Compliance & security",
-    summary: "SOC2, IAM, Terraform, AWS",
-    category: "COMPLIANCE_SECURITY",
-    bio: "Cloud security specialist automating audit trails and access reviews",
-    skills_text: "aws, terraform, iam, soc2, python, compliance automation",
-  },
-  {
-    label: "Developer tooling",
-    summary: "TypeScript CLI, SDKs, CI/CD",
+    label: "🎓 Student",
+    summary: "Notes, study guides, research & templates",
     category: "DEVELOPER_TOOLING",
-    bio: "Staff developer experience engineer building CLIs and automated test harnesses",
-    skills_text: "typescript, node, cli, sdk, github actions, docker",
+    bio: "University student turning class notes and research summaries into practical guides",
+    skills_text: "research summaries, study guides, templates, organization",
+  },
+  {
+    label: "👩‍🏫 Teacher & Tutor",
+    summary: "Lessons, practice packs & workshops",
+    category: "WORKFLOW_AUTOMATION",
+    bio: "Teacher helping students master tough topics with simple explanations and practice kits",
+    skills_text: "teaching, lesson planning, practice quizzes, mentoring",
+  },
+  {
+    label: "🎨 Design & Content",
+    summary: "Visuals, writing, slides & editing",
+    category: "DEVELOPER_TOOLING",
+    bio: "Designer and writer helping teams present ideas clearly and build trust",
+    skills_text: "graphic design, writing, editing, storytelling",
+  },
+  {
+    label: "💻 Software & Ops",
+    summary: "Automations, spreadsheets & tools",
+    category: "WORKFLOW_AUTOMATION",
+    bio: "Builder turning slow manual workflows into reliable systems and simple checklists",
+    skills_text: "automation, scripting, spreadsheets, troubleshooting",
   },
 ];
 
@@ -382,6 +384,7 @@ export default function Workspace() {
   const [agentArtifactTab, setAgentArtifactTab] = useState<AgentArtifactTab>("outputs");
 
   const [constraintsOpen, setConstraintsOpen] = useState(false);
+  const [userAuthority, setUserAuthority] = useState<AuthorityProfileRecord | null>(null);
   const [authorityGateOpen, setAuthorityGateOpen] = useState(false);
   const [authorityStepIdx, setAuthorityStepIdx] = useState(0);
   const [authorityAnswers, setAuthorityAnswers] = useState<Record<string, string>>(DEFAULT_MCQ_ANSWERS);
@@ -578,17 +581,18 @@ export default function Workspace() {
   }, [categoryAttempt, signedIn]);
 
   useEffect(() => {
-    if (!signedIn) return;
-    const prefill = loadWorkspaceAuthorityPrefill();
+    if (!signedIn || !user?.user_id) return;
+    const uid = user.user_id;
+    const prefill = loadWorkspaceAuthorityPrefill(uid);
     const url = new URL(window.location.href);
     const fromAuthority = url.searchParams.get("from") === "authority";
 
     if (fromAuthority && prefill) {
       setProfile((prev) => ({
         ...prev,
-        founder_name: prefill.founder_name || prev.founder_name,
-        bio: prefill.bio || prev.bio,
-        skills_text: prefill.skills_text || prev.skills_text,
+        founder_name: prefill.founder_name || user.full_name,
+        bio: prefill.bio || "",
+        skills_text: prefill.skills_text || "",
         category: prefill.category || prev.category,
         available_hours: prefill.available_hours || prev.available_hours,
         budget_usd: prefill.budget_usd ?? prev.budget_usd,
@@ -596,44 +600,39 @@ export default function Workspace() {
       }));
       url.searchParams.delete("from");
       window.history.replaceState(null, "", url);
-      return;
     }
 
-    const doneFlag = window.localStorage.getItem("agentic-os:authority:onboarding-done");
-    if (doneFlag === "1") {
-      if (prefill && !profile.skills_text.trim()) {
-        setProfile((prev) => ({
-          ...prev,
-          founder_name: prefill.founder_name || prev.founder_name,
-          bio: prefill.bio || prev.bio,
-          skills_text: prefill.skills_text || prev.skills_text,
-          category: prefill.category || prev.category,
-          available_hours: prefill.available_hours || prev.available_hours,
-          budget_usd: prefill.budget_usd ?? prev.budget_usd,
-          time_horizon_months: prefill.time_horizon_months || prev.time_horizon_months,
-        }));
-      }
-      return;
-    }
-
-    void fetchLatestAuthority().then((latest) => {
+    // Reset profile baseline for this user cleanly before loading their server Authority record
+    void fetchLatestAuthority(uid).then((latest) => {
       if (latest) {
-        window.localStorage.setItem("agentic-os:authority:onboarding-done", "1");
+        setUserAuthority(latest);
+        window.localStorage.setItem(onboardingKeyForUser(uid), "1");
         setProfile((prev) => ({
           ...prev,
-          founder_name: latest.founder_name || prev.founder_name,
-          bio: latest.bio || prev.bio,
-          skills_text: latest.skills_text || prev.skills_text,
+          founder_name: latest.founder_name || user.full_name,
+          bio: latest.bio || "",
+          skills_text: latest.skills_text || "",
           category: latest.category || prev.category,
           available_hours: latest.available_hours || prev.available_hours,
           budget_usd: latest.budget_usd ?? prev.budget_usd,
           time_horizon_months: latest.time_horizon_months || prev.time_horizon_months,
         }));
       } else {
-        setAuthorityGateOpen(true);
+        setUserAuthority(null);
+        setProfile({
+          ...initialPayload,
+          founder_name: user.full_name || "",
+        });
+        const doneFlag = window.localStorage.getItem(onboardingKeyForUser(uid));
+        if (doneFlag !== "1") {
+          setAuthorityStepIdx(0);
+          setAuthorityAnswers(DEFAULT_MCQ_ANSWERS);
+          setAuthorityCustom(DEFAULT_CUSTOM_ANSWERS);
+          setAuthorityGateOpen(true);
+        }
       }
     });
-  }, [signedIn]);
+  }, [signedIn, user?.user_id]);
 
   useEffect(() => {
     if (!constraintsOpen && !connectorsOpen && !mentionOpen) return;
@@ -2171,22 +2170,56 @@ export default function Workspace() {
 
                 {renderComposer(false)}
 
-                <div className={styles.starterRow} aria-label="Example founder templates">
-                  {starterPresets.map((preset) => (
+                {userAuthority ? (
+                  <div className={styles.starterRow} aria-label="Your personalized authority setup">
                     <button
-                      key={preset.label}
                       type="button"
                       className={styles.starterChip}
-                      onClick={() => applyPreset(preset)}
+                      onClick={() =>
+                        setProfile((prev) => ({
+                          ...prev,
+                          founder_name: userAuthority.founder_name || prev.founder_name,
+                          bio: userAuthority.bio || prev.bio,
+                          skills_text: userAuthority.skills_text || prev.skills_text,
+                          category: userAuthority.category || prev.category,
+                          available_hours: userAuthority.available_hours || prev.available_hours,
+                          budget_usd: userAuthority.budget_usd ?? prev.budget_usd,
+                          time_horizon_months: userAuthority.time_horizon_months || prev.time_horizon_months,
+                        }))
+                      }
                     >
-                      <Sparkles size={15} aria-hidden="true" />
+                      <span aria-hidden="true">👑</span>
                       <div>
-                        <strong>{preset.label}</strong>
-                        <span>{preset.summary}</span>
+                        <strong>{userAuthority.authority_title}</strong>
+                        <span>{userAuthority.skills_text}</span>
                       </div>
                     </button>
-                  ))}
-                </div>
+                    <Link href="/authority" className={styles.starterChip}>
+                      <Sparkles size={15} aria-hidden="true" />
+                      <div>
+                        <strong>Edit my Authority breakdown</strong>
+                        <span>Update your background, skills &amp; intersections</span>
+                      </div>
+                    </Link>
+                  </div>
+                ) : (
+                  <div className={styles.starterRow} aria-label="Example backgrounds">
+                    {starterPresets.map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        className={styles.starterChip}
+                        onClick={() => applyPreset(preset)}
+                      >
+                        <Sparkles size={15} aria-hidden="true" />
+                        <div>
+                          <strong>{preset.label}</strong>
+                          <span>{preset.summary}</span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </section>
           ) : (
@@ -3093,7 +3126,7 @@ export default function Workspace() {
         </div>
       )}
 
-      {/* Initial Pre-Workspace Authority Setup Questionnaire (Humanized MCQs) */}
+      {/* Initial Pre-Workspace Authority Setup Questionnaire (Written-First + Open MCQs) */}
       {authorityGateOpen && (
         <div
           className={styles.modalBackdrop}
@@ -3101,14 +3134,14 @@ export default function Workspace() {
           aria-modal="true"
           aria-labelledby="authority-gate-title"
         >
-          <div className={styles.modalCard} style={{ maxWidth: "560px" }}>
+          <div className={styles.modalCard} style={{ maxWidth: "580px" }}>
             <div className={styles.modalHeader}>
-              <h2 id="authority-gate-title">👑 Quick Authority Setup</h2>
+              <h2 id="authority-gate-title">👑 Tell us about you before starting</h2>
               <button
                 type="button"
                 className={styles.iconButton}
                 onClick={() => {
-                  window.localStorage.setItem("agentic-os:authority:onboarding-done", "1");
+                  window.localStorage.setItem(onboardingKeyForUser(user?.user_id), "1");
                   setAuthorityGateOpen(false);
                 }}
                 aria-label="Skip setup for now"
@@ -3119,8 +3152,8 @@ export default function Workspace() {
             </div>
             <div className={styles.modalBody} style={{ display: "grid", gap: "14px" }}>
               <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--muted)" }}>
-                Answer six short questions before starting. This sets up your Authority page, skill intersections, and
-                workspace inputs automatically.
+                Share what you know in your own words (whether you are a student, teacher, designer, or anything else).
+                This builds your Authority page and pre-fills your workspace.
               </p>
 
               <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
@@ -3139,35 +3172,64 @@ export default function Workspace() {
               {(() => {
                 const q = HUMANIZED_AUTHORITY_MCQS[authorityStepIdx] ?? HUMANIZED_AUTHORITY_MCQS[0];
                 const chosen = authorityAnswers[q.id];
+                const customKey = `${q.id}_custom` as keyof AuthorityCustomInputs;
                 return (
-                  <div style={{ display: "grid", gap: "9px" }}>
+                  <div style={{ display: "grid", gap: "10px" }}>
                     <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "#9e3d28" }}>
                       Question {authorityStepIdx + 1} of {HUMANIZED_AUTHORITY_MCQS.length} · {q.pillar}
                     </div>
                     <strong style={{ fontSize: "1rem" }}>{q.question}</strong>
-                    <div style={{ display: "grid", gap: "8px" }}>
-                      {q.options.map((opt) => {
-                        const isSelected = chosen === opt.value;
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            className={`${styles.authorityOptionBtn} ${isSelected ? styles.authorityOptionBtnSelected : ""}`}
-                            onClick={() => {
-                              setAuthorityAnswers((prev) => ({ ...prev, [q.id]: opt.value }));
-                              if (authorityStepIdx < HUMANIZED_AUTHORITY_MCQS.length - 1) {
-                                setAuthorityStepIdx((i) => i + 1);
-                              }
-                            }}
-                          >
-                            <strong style={{ fontSize: "0.87rem" }}>{opt.label}</strong>
-                            <span style={{ fontSize: "0.77rem", color: "var(--muted)" }}>{opt.hint}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
 
-                    <div style={{ display: "grid", gap: "4px", paddingTop: "4px" }}>
+                    {authorityStepIdx === 0 && (
+                      <div style={{ display: "grid", gap: "5px" }}>
+                        <label htmlFor="ws-auth-role" style={{ fontSize: "0.78rem", fontWeight: 650, color: "var(--muted)" }}>
+                          Your role or background
+                        </label>
+                        <input
+                          id="ws-auth-role"
+                          placeholder="e.g. Math Teacher, University Student, Graphic Designer"
+                          value={authorityCustom.role_summary}
+                          onChange={(e) => setAuthorityCustom((prev) => ({ ...prev, role_summary: e.target.value }))}
+                          style={{
+                            width: "100%",
+                            padding: "9px 11px",
+                            borderRadius: "10px",
+                            border: "1px solid var(--line)",
+                            background: "var(--surface)",
+                            color: "var(--text)",
+                            font: "inherit",
+                            fontSize: "0.86rem",
+                          }}
+                        />
+                      </div>
+                    )}
+
+                    {authorityStepIdx === 2 && (
+                      <div style={{ display: "grid", gap: "5px" }}>
+                        <label htmlFor="ws-auth-buyer" style={{ fontSize: "0.78rem", fontWeight: 650, color: "var(--muted)" }}>
+                          Who do you want to help?
+                        </label>
+                        <input
+                          id="ws-auth-buyer"
+                          placeholder="e.g. exam students, small cafés, busy freelancers"
+                          value={authorityCustom.target_buyer_custom}
+                          onChange={(e) => setAuthorityCustom((prev) => ({ ...prev, target_buyer_custom: e.target.value }))}
+                          style={{
+                            width: "100%",
+                            padding: "9px 11px",
+                            borderRadius: "10px",
+                            border: "1px solid var(--line)",
+                            background: "var(--surface)",
+                            color: "var(--text)",
+                            font: "inherit",
+                            fontSize: "0.86rem",
+                          }}
+                        />
+                      </div>
+                    )}
+
+                    {/* Written Input First */}
+                    <div style={{ display: "grid", gap: "4px" }}>
                       <label htmlFor={`ws-auth-custom-${q.id}`} style={{ fontSize: "0.78rem", fontWeight: 650, color: "var(--muted)" }}>
                         {q.customLabel}
                       </label>
@@ -3185,13 +3247,13 @@ export default function Workspace() {
                           }}
                           style={{
                             width: "100%",
-                            padding: "8px 11px",
+                            padding: "9px 11px",
                             borderRadius: "10px",
                             border: "1px solid var(--line)",
                             background: "var(--surface)",
                             color: "var(--text)",
                             font: "inherit",
-                            fontSize: "0.85rem",
+                            fontSize: "0.86rem",
                           }}
                         />
                       ) : q.id === "q6_budget" ? (
@@ -3201,7 +3263,7 @@ export default function Workspace() {
                             type="number"
                             min={0}
                             max={1000000}
-                            placeholder="Budget USD (e.g. 300)"
+                            placeholder="Budget USD (e.g. 50)"
                             value={authorityCustom.q6_budget_custom ?? ""}
                             onChange={(e) => {
                               const val = e.target.value ? Number(e.target.value) : undefined;
@@ -3209,20 +3271,20 @@ export default function Workspace() {
                             }}
                             style={{
                               width: "100%",
-                              padding: "8px 11px",
+                              padding: "9px 11px",
                               borderRadius: "10px",
                               border: "1px solid var(--line)",
                               background: "var(--surface)",
                               color: "var(--text)",
                               font: "inherit",
-                              fontSize: "0.85rem",
+                              fontSize: "0.86rem",
                             }}
                           />
                           <input
                             type="number"
                             min={1}
                             max={60}
-                            placeholder="Months (e.g. 6)"
+                            placeholder="Months (e.g. 3)"
                             value={authorityCustom.q6_horizon_custom ?? ""}
                             onChange={(e) => {
                               const val = e.target.value ? Number(e.target.value) : undefined;
@@ -3230,13 +3292,13 @@ export default function Workspace() {
                             }}
                             style={{
                               width: "100%",
-                              padding: "8px 11px",
+                              padding: "9px 11px",
                               borderRadius: "10px",
                               border: "1px solid var(--line)",
                               background: "var(--surface)",
                               color: "var(--text)",
                               font: "inherit",
-                              fontSize: "0.85rem",
+                              fontSize: "0.86rem",
                             }}
                           />
                         </div>
@@ -3244,22 +3306,42 @@ export default function Workspace() {
                         <input
                           id={`ws-auth-custom-${q.id}`}
                           placeholder={q.customPlaceholder}
-                          value={(authorityCustom[`${q.id}_custom` as keyof AuthorityCustomInputs] as string | undefined) ?? ""}
+                          value={String(authorityCustom[customKey] ?? "")}
                           onChange={(e) =>
                             setAuthorityCustom((prev) => ({ ...prev, [`${q.id}_custom`]: e.target.value }))
                           }
                           style={{
                             width: "100%",
-                            padding: "8px 11px",
+                            padding: "9px 11px",
                             borderRadius: "10px",
                             border: "1px solid var(--line)",
                             background: "var(--surface)",
                             color: "var(--text)",
                             font: "inherit",
-                            fontSize: "0.85rem",
+                            fontSize: "0.86rem",
                           }}
                         />
                       )}
+                    </div>
+
+                    <div style={{ display: "grid", gap: "7px" }}>
+                      <span style={{ fontSize: "0.75rem", color: "var(--muted)" }}>Or pick a quick option:</span>
+                      {q.options.map((opt) => {
+                        const isSelected = chosen === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            className={`${styles.authorityOptionBtn} ${isSelected ? styles.authorityOptionBtnSelected : ""}`}
+                            onClick={() => {
+                              setAuthorityAnswers((prev) => ({ ...prev, [q.id]: opt.value }));
+                            }}
+                          >
+                            <strong style={{ fontSize: "0.86rem" }}>{opt.label}</strong>
+                            <span style={{ fontSize: "0.76rem", color: "var(--muted)" }}>{opt.hint}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 );
@@ -3271,7 +3353,7 @@ export default function Workspace() {
                   className="button button-outline"
                   style={{ minHeight: "36px" }}
                   onClick={() => {
-                    window.localStorage.setItem("agentic-os:authority:onboarding-done", "1");
+                    window.localStorage.setItem(onboardingKeyForUser(user?.user_id), "1");
                     setAuthorityGateOpen(false);
                   }}
                 >
@@ -3307,11 +3389,15 @@ export default function Workspace() {
                       onClick={async () => {
                         setAuthoritySaving(true);
                         try {
-                          const generated = await generateAndSaveAuthority({
-                            founder_name: profile.founder_name || user?.full_name || "Founder",
-                            mcq_answers: authorityAnswers,
-                            custom_answers: authorityCustom,
-                          });
+                          const generated = await generateAndSaveAuthority(
+                            {
+                              founder_name: profile.founder_name || user?.full_name || "Founder",
+                              mcq_answers: authorityAnswers,
+                              custom_answers: authorityCustom,
+                            },
+                            user?.user_id
+                          );
+                          setUserAuthority(generated);
                           setProfile((prev) => ({
                             ...prev,
                             founder_name: generated.founder_name || prev.founder_name,
@@ -3325,13 +3411,13 @@ export default function Workspace() {
                         } catch {
                           // Even offline, save flag cleanly so user enters workspace
                         } finally {
-                          window.localStorage.setItem("agentic-os:authority:onboarding-done", "1");
+                          window.localStorage.setItem(onboardingKeyForUser(user?.user_id), "1");
                           setAuthoritySaving(false);
                           setAuthorityGateOpen(false);
                         }
                       }}
                     >
-                      {authoritySaving ? "Setting up..." : "👑 Build Authority & Enter Workspace"}
+                      {authoritySaving ? "Building..." : "👑 Build My Authority & Enter Workspace"}
                     </button>
                   )}
                 </div>

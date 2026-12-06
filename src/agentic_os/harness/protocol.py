@@ -101,6 +101,11 @@ class CustomerProfilePayload(BaseModel):
     root_cause: str = ""
     solution_offer: str = ""
     status: Literal["Discovery", "Diagnosing", "Serving Asset", "Retained"] = "Discovery"
+    interest_stage: Literal["Interested", "Considering", "Not Interested"] = "Considering"
+    before_obstacle: str = ""
+    during_obstacle: str = ""
+    after_obstacle: str = ""
+    capability_relief: str = ""
     notes: str = ""
     source_turn_id: Optional[str] = None
 
@@ -189,6 +194,8 @@ class AuthorityCustomInputs(BaseModel):
     q5_hours_custom: Optional[float] = Field(None, ge=1.0, le=100.0)
     q6_budget_custom: Optional[float] = Field(None, ge=0.0, le=1000000.0)
     q6_horizon_custom: Optional[int] = Field(None, ge=1, le=60)
+    role_summary: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+    target_buyer_custom: Annotated[str, StringConstraints(strip_whitespace=True, max_length=240)] = ""
 
 
 class AuthorityIntakeRequest(BaseModel):

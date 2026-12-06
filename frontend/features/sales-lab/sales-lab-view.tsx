@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
   ChevronDown,
@@ -132,6 +133,15 @@ export default function SalesLabView() {
       case "linkedin":
         return "https://www.linkedin.com/messaging/";
     }
+  }
+
+  function goToStep(stepNum: 1 | 2 | 3 | 4) {
+    setOpenSteps({
+      step1: stepNum === 1,
+      step2: stepNum === 2,
+      step3: stepNum === 3,
+      step4: true,
+    });
   }
 
   function toggleStep(stepKey: keyof typeof openSteps) {
@@ -488,61 +498,73 @@ export default function SalesLabView() {
             </div>
           </div>
 
-          <div className={styles.stepBar} aria-label="Toggle steps">
+          <div className={styles.stepBar} aria-label="Sequential connected steps">
             <button
               type="button"
               className={`${styles.stepToggleBtn} ${openSteps.step1 ? styles.stepToggleBtnOpen : ""}`}
-              onClick={() => toggleStep("step1")}
+              onClick={() => goToStep(1)}
             >
               <span className={styles.stepNum}>1</span>
               <span className={styles.stepText}>
                 <strong>Who &amp; Channel</strong>
-                <small>{draft.customer_name || "Any buyer"} · {activeChannelName}</small>
+                <small>{draft.customer_name || "Choose buyer"} · {activeChannelName}</small>
               </span>
               <span className={`${styles.toggleArrowBadge} ${openSteps.step1 ? styles.toggleArrowBadgeOpen : ""}`}>
                 <ChevronRight size={14} aria-hidden="true" />
               </span>
             </button>
 
+            <span className={styles.stepFlowArrow} aria-hidden="true">
+              <ArrowRight size={14} />
+            </span>
+
             <button
               type="button"
               className={`${styles.stepToggleBtn} ${openSteps.step2 ? styles.stepToggleBtnOpen : ""}`}
-              onClick={() => toggleStep("step2")}
+              onClick={() => goToStep(2)}
             >
               <span className={styles.stepNum}>2</span>
               <span className={styles.stepText}>
-                <strong>Problem &amp; Offer</strong>
-                <small>{painPoint ? painPoint.slice(0, 24) : "Optional details"}</small>
+                <strong>Diagnose Pain</strong>
+                <small>{painPoint ? painPoint.slice(0, 22) : `For ${draft.customer_name || "buyer"}`}</small>
               </span>
               <span className={`${styles.toggleArrowBadge} ${openSteps.step2 ? styles.toggleArrowBadgeOpen : ""}`}>
                 <ChevronRight size={14} aria-hidden="true" />
               </span>
             </button>
 
+            <span className={styles.stepFlowArrow} aria-hidden="true">
+              <ArrowRight size={14} />
+            </span>
+
             <button
               type="button"
               className={`${styles.stepToggleBtn} ${openSteps.step3 ? styles.stepToggleBtnOpen : ""}`}
-              onClick={() => toggleStep("step3")}
+              onClick={() => goToStep(3)}
             >
               <span className={styles.stepNum}>3</span>
               <span className={styles.stepText}>
                 <strong>Style &amp; Emojis</strong>
-                <small>{draft.custom_emojis}</small>
+                <small>{draft.custom_emojis} · {activeChannelName}</small>
               </span>
               <span className={`${styles.toggleArrowBadge} ${openSteps.step3 ? styles.toggleArrowBadgeOpen : ""}`}>
                 <ChevronRight size={14} aria-hidden="true" />
               </span>
             </button>
 
+            <span className={styles.stepFlowArrow} aria-hidden="true">
+              <ArrowRight size={14} />
+            </span>
+
             <button
               type="button"
               className={`${styles.stepToggleBtn} ${openSteps.step4 ? styles.stepToggleBtnOpen : ""}`}
-              onClick={() => toggleStep("step4")}
+              onClick={() => goToStep(4)}
             >
               <span className={styles.stepNum}>4</span>
               <span className={styles.stepText}>
                 <strong>Message &amp; Send</strong>
-                <small>Option {draft.active_variant} ready</small>
+                <small>Built from Steps 1→3</small>
               </span>
               <span className={`${styles.toggleArrowBadge} ${openSteps.step4 ? styles.toggleArrowBadgeOpen : ""}`}>
                 <ChevronRight size={14} aria-hidden="true" />
@@ -645,6 +667,12 @@ export default function SalesLabView() {
                       })}
                     </div>
                   </div>
+                  <div className={styles.actionsRow} style={{ justifyContent: "flex-end" }}>
+                    <button type="button" className={styles.primaryBtn} onClick={() => goToStep(2)}>
+                      <span>Next: Step 2 (Diagnose Pain)</span>
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -726,9 +754,19 @@ export default function SalesLabView() {
                         className={styles.input}
                         value={skillsText}
                         onChange={(e) => setSkillsText(e.target.value)}
-                        placeholder="python, fastapi, n8n"
+                        placeholder="e.g. teaching, design, spreadsheets, or Python"
                       />
                     </div>
+                  </div>
+                  <div className={styles.actionsRow} style={{ justifyContent: "space-between" }}>
+                    <button type="button" className={styles.softBtn} onClick={() => goToStep(1)}>
+                      <ArrowLeft size={14} aria-hidden="true" />
+                      <span>Back to Step 1</span>
+                    </button>
+                    <button type="button" className={styles.primaryBtn} onClick={() => goToStep(3)}>
+                      <span>Next: Step 3 (Tone &amp; Emojis)</span>
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
               )}
@@ -797,6 +835,21 @@ export default function SalesLabView() {
                         </button>
                       ))}
                     </div>
+                  </div>
+                  <div className={styles.actionsRow} style={{ justifyContent: "space-between" }}>
+                    <button type="button" className={styles.softBtn} onClick={() => goToStep(2)}>
+                      <ArrowLeft size={14} aria-hidden="true" />
+                      <span>Back to Step 2</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.primaryBtn}
+                      onClick={() => void handleGenerateMessage()}
+                      disabled={isGenerating}
+                    >
+                      <span>{isGenerating ? "Writing..." : "Generate Message & Continue"}</span>
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
               )}

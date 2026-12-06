@@ -35,12 +35,13 @@ import {
   fetchAllCustomers,
   formatCustomerMarkdown,
   syncCustomerToServer,
+  type CustomerInterestStage,
   type CustomerProfile,
   type CustomerStatus,
 } from "./customers-store";
 import styles from "./customers.module.css";
 
-const STATUS_OPTIONS: CustomerStatus[] = ["Discovery", "Diagnosing", "Serving Asset", "Retained"];
+const STATUS_OPTIONS: CustomerStatus[] = ["Discovery", "Diagnosing", "Serving Asset"];
 
 const EMPTY_FORM = {
   customer_name: "",
@@ -53,6 +54,11 @@ const EMPTY_FORM = {
   root_cause: "",
   solution_offer: "",
   status: "Discovery" as CustomerStatus,
+  interest_stage: "Considering" as CustomerInterestStage,
+  before_obstacle: "",
+  during_obstacle: "",
+  after_obstacle: "",
+  capability_relief: "",
   notes: "",
 };
 
@@ -109,11 +115,22 @@ export default function CustomersView() {
   const [customers, setCustomers] = useState<CustomerProfile[]>([]);
   const [selectedId, setSelectedId] = useState<string>();
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | CustomerStatus>("all");
+  const [viewTab, setViewTab] = useState<"customers" | "diagnose" | "serving">("customers");
   const [editingId, setEditingId] = useState<string | "new" | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [copiedId, setCopiedId] = useState<string>();
   const [saving, setSaving] = useState(false);
+
+  // Dual Buyer Chain structured diagnosis fields synced to activeCustomer
+  const [diagPain, setDiagPain] = useState("");
+  const [diagSymptoms, setDiagSymptoms] = useState("");
+  const [diagRootCause, setDiagRootCause] = useState("");
+  const [diagBefore, setDiagBefore] = useState("");
+  const [diagDuring, setDiagDuring] = useState("");
+  const [diagAfter, setDiagAfter] = useState("");
+  const [diagRelief, setDiagRelief] = useState("");
+  const [diagSaving, setDiagSaving] = useState(false);
+  const [diagNotice, setDiagNotice] = useState("");
 
   // Integrations + Sales Page Lab + Reach Out state (SSR-safe initializers)
   const [integrations, setIntegrations] = useState<IntegrationSetting[]>(() => defaultIntegrations());
@@ -162,7 +179,7 @@ export default function CustomersView() {
   }, []);
 
   const filtered = customers.filter((c) => {
-    if (statusFilter !== "all" && c.status !== statusFilter) return false;
+    if (viewTab === "serving" && c.status !== "Serving Asset") return false;
     if (!query.trim()) return true;
     const q = query.toLowerCase();
     return (
@@ -175,6 +192,32 @@ export default function CustomersView() {
   });
 
   const activeCustomer = filtered.find((c) => c.customer_id === selectedId) ?? filtered[0];
+
+  useEffect(() => {
+    if (!activeCustomer) return;
+    setDiagPain(activeCustomer.pain_point || "");
+    setDiagSymptoms(activeCustomer.symptoms || "");
+    setDiagRootCause(activeCustomer.root_cause || "");
+    setDiagBefore(
+      activeCustomer.before_obstacle ||
+        "Unsure which setup will save time without creating extra work"
+    );
+    setDiagDuring(
+      activeCustomer.during_obstacle ||
+        activeCustomer.symptoms ||
+        "Manual spreadsheets, late follow-ups, or repeated steps breaking"
+    );
+    setDiagAfter(
+      activeCustomer.after_obstacle ||
+        "Fixes stay brittle unless someone keeps checking them every week"
+    );
+    setDiagRelief(
+      activeCustomer.capability_relief ||
+        activeCustomer.solution_offer ||
+        "Simple repeatable checklist or automated helper built around their workflow"
+    );
+    setDiagNotice("");
+  }, [activeCustomer?.customer_id]);
 
   useEffect(() => {
     if (!activeCustomer) return;
@@ -214,10 +257,46 @@ export default function CustomersView() {
       symptoms: c.symptoms,
       root_cause: c.root_cause,
       solution_offer: c.solution_offer,
-      status: c.status,
+      status: c.status === "Retained" ? "Serving Asset" : c.status,
+      interest_stage: c.interest_stage ?? "Considering",
+      before_obstacle: c.before_obstacle ?? "",
+      during_obstacle: c.during_obstacle ?? "",
+      after_obstacle: c.after_obstacle ?? "",
+      capability_relief: c.capability_relief ?? "",
       notes: c.notes,
     });
     setEditingId(c.customer_id);
+  }
+
+  async function saveCustomerDiagnosis(c: CustomerProfile) {
+    setDiagSaving(true);
+    setDiagNotice("");
+    try {
+      const saved = await syncCustomerToServer({
+        ...c,
+        pain_point: diagPain.trim() || c.pain_point,
+        symptoms: diagSymptoms.trim(),
+        root_cause: diagRootCause.trim(),
+        before_obstacle: diagBefore.trim(),
+        during_obstacle: diagDuring.trim(),
+        after_obstacle: diagAfter.trim(),
+        capability_relief: diagRelief.trim(),
+        solution_offer: c.solution_offer || diagRelief.trim(),
+        status: "Diagnosing",
+      });
+      setCustomers((prev) => prev.map((item) => (item.customer_id === saved.customer_id ? saved : item)));
+      setDiagNotice("Saved pain point, symptoms, root cause, and dual buyer chain.");
+    } finally {
+      setDiagSaving(false);
+    }
+  }
+
+  async function moveCustomerInterest(c: CustomerProfile, stage: CustomerInterestStage) {
+    const saved = await syncCustomerToServer({
+      ...c,
+      interest_stage: stage,
+    });
+    setCustomers((prev) => prev.map((item) => (item.customer_id === saved.customer_id ? saved : item)));
   }
 
   async function handleSaveForm(e: FormEvent) {
@@ -381,30 +460,37 @@ export default function CustomersView() {
               aria-label="Search customers"
             />
           </div>
-          <div className={styles.filterRow} role="group" aria-label="Filter by customer stage">
+          <div className={styles.filterRow} role="group" aria-label="Customer workspace views">
             <button
               type="button"
-              className={statusFilter === "all" ? styles.filterBtnActive : styles.filterBtn}
+              className={viewTab === "customers" ? styles.filterBtnActive : styles.filterBtn}
               onClick={() => {
-                setStatusFilter("all");
+                setViewTab("customers");
                 setEditingId(null);
               }}
             >
-              All ({customers.length})
+              💖 Customers ({customers.length})
             </button>
-            {STATUS_OPTIONS.map((st) => (
-              <button
-                key={st}
-                type="button"
-                className={statusFilter === st ? styles.filterBtnActive : styles.filterBtn}
-                onClick={() => {
-                  setStatusFilter(st);
-                  setEditingId(null);
-                }}
-              >
-                {st}
-              </button>
-            ))}
+            <button
+              type="button"
+              className={viewTab === "diagnose" ? styles.filterBtnActive : styles.filterBtn}
+              onClick={() => {
+                setViewTab("diagnose");
+                setEditingId(null);
+              }}
+            >
+              🔍 Diagnose (Dual Buyer Chain)
+            </button>
+            <button
+              type="button"
+              className={viewTab === "serving" ? styles.filterBtnActive : styles.filterBtn}
+              onClick={() => {
+                setViewTab("serving");
+                setEditingId(null);
+              }}
+            >
+              🚀 Serving Asset ({servingCount})
+            </button>
             <Link href="/vault" className="button button-outline" style={{ minHeight: "36px" }}>
               <span aria-hidden="true">🎁</span>
               <span>Vault</span>
@@ -783,25 +869,101 @@ export default function CustomersView() {
                     </div>
                   </section>
 
-                  <section className={styles.block}>
-                    <h3>❓ Core Pain Point</h3>
-                    <p>{activeCustomer.pain_point}</p>
-                  </section>
+                  {viewTab === "diagnose" ? (
+                    <section className={styles.diagnoseBox} aria-label="Diagnose customer pain and dual buyer chain">
+                      <div className={styles.diagnoseTop}>
+                        <div>
+                          <h3>🔍 Diagnose Customer Pain &amp; Dual Buyer Chain</h3>
+                          <p>
+                            Capture exact buyer pain, observable symptoms, root cause, and map the before, during, and
+                            after steps to your solution.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          className="button button-primary"
+                          style={{ minHeight: "34px" }}
+                          disabled={diagSaving}
+                          onClick={() => void saveCustomerDiagnosis(activeCustomer)}
+                        >
+                          <span>{diagSaving ? "Saving..." : "Save Diagnosis & Dual Chain"}</span>
+                        </button>
+                      </div>
 
-                  <section className={styles.block}>
-                    <h3>⚠️ Buyer Symptoms</h3>
-                    <p>{activeCustomer.symptoms || "No symptoms recorded yet. Click Edit to add."}</p>
-                  </section>
+                      {diagNotice && (
+                        <p style={{ fontSize: "0.8rem", color: "#226b42", fontWeight: 600, margin: 0 }}>{diagNotice}</p>
+                      )}
 
-                  <section className={styles.block}>
-                    <h3>🔍 Root Cause of the Problem</h3>
-                    <p>{activeCustomer.root_cause || "No root cause diagnosed yet."}</p>
-                  </section>
+                      <div className={styles.diagnoseGrid}>
+                        <label className={styles.field}>
+                          ❓ Core Pain Point
+                          <textarea value={diagPain} onChange={(e) => setDiagPain(e.target.value)} />
+                        </label>
+                        <label className={styles.field}>
+                          ⚠️ Observable Symptoms
+                          <textarea value={diagSymptoms} onChange={(e) => setDiagSymptoms(e.target.value)} />
+                        </label>
+                        <label className={styles.field}>
+                          🔍 Root Cause
+                          <textarea value={diagRootCause} onChange={(e) => setDiagRootCause(e.target.value)} />
+                        </label>
+                        <label className={styles.field}>
+                          💡 How Your Solution Relieves It
+                          <textarea value={diagRelief} onChange={(e) => setDiagRelief(e.target.value)} />
+                        </label>
+                      </div>
 
-                  <section className={styles.block} style={{ background: "#f2f8f2", borderColor: "#cde2ce" }}>
-                    <h3 style={{ color: "#2d5930" }}>💡 Solution Offer</h3>
-                    <p>{activeCustomer.solution_offer || "No solution offer assigned yet."}</p>
-                  </section>
+                      <div className={styles.dualChainWrap}>
+                        <div className={styles.dualChainStep}>
+                          <small>1 · Before Attempt</small>
+                          <textarea value={diagBefore} onChange={(e) => setDiagBefore(e.target.value)} />
+                        </div>
+                        <span className={styles.dualArrow} aria-hidden="true">→</span>
+                        <div className={styles.dualChainStep}>
+                          <small>2 · During Execution</small>
+                          <textarea value={diagDuring} onChange={(e) => setDiagDuring(e.target.value)} />
+                        </div>
+                        <span className={styles.dualArrow} aria-hidden="true">→</span>
+                        <div className={styles.dualChainStep}>
+                          <small>3 · After Completion</small>
+                          <textarea value={diagAfter} onChange={(e) => setDiagAfter(e.target.value)} />
+                        </div>
+                      </div>
+                    </section>
+                  ) : (
+                    <>
+                      <section className={styles.block}>
+                        <h3>❓ Core Pain Point</h3>
+                        <p>{activeCustomer.pain_point}</p>
+                      </section>
+
+                      <section className={styles.block}>
+                        <h3>⚠️ Buyer Symptoms</h3>
+                        <p>{activeCustomer.symptoms || "No symptoms recorded yet. Open Diagnose tab to add."}</p>
+                      </section>
+
+                      <section className={styles.block}>
+                        <h3>🔍 Root Cause of the Problem</h3>
+                        <p>{activeCustomer.root_cause || "No root cause diagnosed yet."}</p>
+                      </section>
+
+                      {(activeCustomer.before_obstacle || activeCustomer.during_obstacle || activeCustomer.after_obstacle) && (
+                        <section className={styles.block}>
+                          <h3>🔗 Dual Buyer Chain</h3>
+                          <p>
+                            <strong>Before:</strong> {activeCustomer.before_obstacle || "—"} →{" "}
+                            <strong>During:</strong> {activeCustomer.during_obstacle || "—"} →{" "}
+                            <strong>After:</strong> {activeCustomer.after_obstacle || "—"}
+                          </p>
+                        </section>
+                      )}
+
+                      <section className={styles.block} style={{ background: "#f2f8f2", borderColor: "#cde2ce" }}>
+                        <h3 style={{ color: "#2d5930" }}>💡 Solution Offer</h3>
+                        <p>{activeCustomer.solution_offer || "No solution offer assigned yet."}</p>
+                      </section>
+                    </>
+                  )}
 
                   {activeCustomer.notes && (
                     <section className={styles.block}>
@@ -814,6 +976,117 @@ export default function CustomersView() {
             </div>
           )
         )}
+
+        {/* Beneath the Page: Visual Customer Interest Funnel CRM Board */}
+        <section className={styles.funnelSection} aria-label="Customer interest funnel CRM">
+          <div className={styles.funnelHeader}>
+            <div>
+              <span className={styles.kicker}>📊 Interest Funnel CRM</span>
+              <h2>Track Who Is Interested vs Not Interested</h2>
+              <p>
+                Move customers cleanly as replies arrive from Outreach and Sales Page Lab so your pipeline stays crystal
+                clear.
+              </p>
+            </div>
+            <div className={styles.stats}>
+              <div className={styles.statPill}>
+                <small>Interested</small>
+                <strong style={{ color: "#1d7a47" }}>
+                  {customers.filter((c) => c.interest_stage === "Interested").length}
+                </strong>
+              </div>
+              <div className={styles.statPill}>
+                <small>Follow-Up</small>
+                <strong>{customers.filter((c) => !c.interest_stage || c.interest_stage === "Considering").length}</strong>
+              </div>
+              <div className={styles.statPill}>
+                <small>Not Interested</small>
+                <strong style={{ color: "#8a5a52" }}>
+                  {customers.filter((c) => c.interest_stage === "Not Interested").length}
+                </strong>
+              </div>
+            </div>
+          </div>
+
+          <div className={styles.funnelColumns}>
+            {(
+              [
+                {
+                  key: "Interested" as CustomerInterestStage,
+                  title: "🔥 Interested",
+                  subtitle: "Replied positively or wants a walkthrough",
+                },
+                {
+                  key: "Considering" as CustomerInterestStage,
+                  title: "💬 Follow-Up Pipeline",
+                  subtitle: "Outreach sent or awaiting reply",
+                },
+                {
+                  key: "Not Interested" as CustomerInterestStage,
+                  title: "✖️ Not Interested",
+                  subtitle: "Passed for now or wrong timing",
+                },
+              ] as const
+            ).map((bucket) => {
+              const bucketItems = customers.filter((c) => {
+                const st = c.interest_stage || "Considering";
+                return st === bucket.key;
+              });
+              return (
+                <div key={bucket.key} className={styles.funnelColumn}>
+                  <div className={styles.funnelColumnHead}>
+                    <div>
+                      <strong>{bucket.title}</strong>
+                      <small>{bucket.subtitle}</small>
+                    </div>
+                    <span className={styles.funnelCount}>{bucketItems.length}</span>
+                  </div>
+
+                  {bucketItems.length === 0 ? (
+                    <p className={styles.funnelEmpty}>No customers in {bucket.title} yet.</p>
+                  ) : (
+                    <div className={styles.funnelCardStack}>
+                      {bucketItems.map((c) => (
+                        <div key={`funnel-${c.customer_id}`} className={styles.funnelMiniCard}>
+                          <button
+                            type="button"
+                            className={styles.funnelCardTitleBtn}
+                            onClick={() => {
+                              setSelectedId(c.customer_id);
+                              window.scrollTo({ top: 0, behavior: "smooth" });
+                            }}
+                          >
+                            <strong>
+                              {c.customer_name}
+                              {c.company ? ` · ${c.company}` : ""}
+                            </strong>
+                            <span>{c.pain_point}</span>
+                          </button>
+                          <div className={styles.funnelMoveRow}>
+                            {(["Interested", "Considering", "Not Interested"] as CustomerInterestStage[]).map((target) => {
+                              const current = c.interest_stage || "Considering";
+                              const isCurrent = current === target;
+                              return (
+                                <button
+                                  key={target}
+                                  type="button"
+                                  className={`${styles.funnelMoveBtn} ${isCurrent ? styles.funnelMoveBtnActive : ""}`}
+                                  onClick={() => void moveCustomerInterest(c, target)}
+                                >
+                                  {target === "Considering" ? "Follow-Up" : target}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
       </main>
 
       <SiteFooter isLanding={false} />

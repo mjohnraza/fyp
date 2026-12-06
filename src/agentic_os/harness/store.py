@@ -69,6 +69,11 @@ class HarnessStore:
                     root_cause TEXT NOT NULL DEFAULT '',
                     solution_offer TEXT NOT NULL DEFAULT '',
                     status TEXT NOT NULL DEFAULT 'Discovery',
+                    interest_stage TEXT NOT NULL DEFAULT 'Considering',
+                    before_obstacle TEXT NOT NULL DEFAULT '',
+                    during_obstacle TEXT NOT NULL DEFAULT '',
+                    after_obstacle TEXT NOT NULL DEFAULT '',
+                    capability_relief TEXT NOT NULL DEFAULT '',
                     notes TEXT NOT NULL DEFAULT '',
                     source_turn_id TEXT,
                     created_at TEXT NOT NULL,
@@ -139,6 +144,20 @@ class HarnessStore:
                 CREATE INDEX IF NOT EXISTS idx_authority_profiles_user ON authority_profiles(user_id, updated_at DESC);
                 """
             )
+            with self.connect() as db:
+                existing_cols = {
+                    row["name"]
+                    for row in db.execute("PRAGMA table_info(customer_profiles)").fetchall()
+                }
+                for col_name, col_def in (
+                    ("interest_stage", "TEXT NOT NULL DEFAULT 'Considering'"),
+                    ("before_obstacle", "TEXT NOT NULL DEFAULT ''"),
+                    ("during_obstacle", "TEXT NOT NULL DEFAULT ''"),
+                    ("after_obstacle", "TEXT NOT NULL DEFAULT ''"),
+                    ("capability_relief", "TEXT NOT NULL DEFAULT ''"),
+                ):
+                    if col_name not in existing_cols:
+                        db.execute(f"ALTER TABLE customer_profiles ADD COLUMN {col_name} {col_def}")
 
     @contextmanager
     def connect(self):
@@ -338,7 +357,8 @@ class HarnessStore:
                     """UPDATE customer_profiles
                        SET customer_name = ?, company = ?, role = ?, contact = ?, category = ?,
                            pain_point = ?, symptoms = ?, root_cause = ?, solution_offer = ?,
-                           status = ?, notes = ?, source_turn_id = ?, updated_at = ?
+                           status = ?, interest_stage = ?, before_obstacle = ?, during_obstacle = ?,
+                           after_obstacle = ?, capability_relief = ?, notes = ?, source_turn_id = ?, updated_at = ?
                        WHERE customer_id = ? AND user_id = ?""",
                     (
                         data["customer_name"],
@@ -351,6 +371,11 @@ class HarnessStore:
                         data.get("root_cause", ""),
                         data.get("solution_offer", ""),
                         data.get("status", "Discovery"),
+                        data.get("interest_stage", "Considering"),
+                        data.get("before_obstacle", ""),
+                        data.get("during_obstacle", ""),
+                        data.get("after_obstacle", ""),
+                        data.get("capability_relief", ""),
                         data.get("notes", ""),
                         data.get("source_turn_id"),
                         now,
@@ -362,9 +387,10 @@ class HarnessStore:
                 db.execute(
                     """INSERT INTO customer_profiles
                        (customer_id, user_id, customer_name, company, role, contact, category,
-                        pain_point, symptoms, root_cause, solution_offer, status, notes,
-                        source_turn_id, created_at, updated_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        pain_point, symptoms, root_cause, solution_offer, status, interest_stage,
+                        before_obstacle, during_obstacle, after_obstacle, capability_relief,
+                        notes, source_turn_id, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (
                         customer_id,
                         user_id,
@@ -378,6 +404,11 @@ class HarnessStore:
                         data.get("root_cause", ""),
                         data.get("solution_offer", ""),
                         data.get("status", "Discovery"),
+                        data.get("interest_stage", "Considering"),
+                        data.get("before_obstacle", ""),
+                        data.get("during_obstacle", ""),
+                        data.get("after_obstacle", ""),
+                        data.get("capability_relief", ""),
                         data.get("notes", ""),
                         data.get("source_turn_id"),
                         created_at,

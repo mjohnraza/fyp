@@ -638,3 +638,296 @@
 :global(html[data-theme="dark"]) .channelDropdownItem:hover {
   background: #2f1f1b;
 }
+
+/* Diagnose Dual Buyer Chain + Interest Funnel CRM */
+.diagnoseBox {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid #ead4c8;
+  background: #fffdfb;
+}
+
+.diagnoseTop {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.diagnoseTop h3 {
+  margin: 0 0 3px;
+  font-size: 1rem;
+  color: #8f3124;
+}
+
+.diagnoseTop p {
+  margin: 0;
+  font-size: 0.81rem;
+  color: #6b5851;
+}
+
+.diagnoseGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 700px) {
+  .diagnoseGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dualChainWrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 800px) {
+  .dualChainWrap {
+    grid-template-columns: 1fr;
+  }
+  .dualArrow {
+    display: none;
+  }
+}
+
+.dualChainStep {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid #ecd5c8;
+  background: #fdf6f1;
+}
+
+.dualChainStep small {
+  font-size: 0.72rem;
+  font-weight: 740;
+  color: #9e3d28;
+}
+
+.dualChainStep textarea {
+  width: 100%;
+  min-height: 58px;
+  border: 1px solid #e5cfc4;
+  border-radius: 9px;
+  padding: 6px 9px;
+  font: inherit;
+  font-size: 0.8rem;
+  background: #fffefd;
+  color: var(--text);
+}
+
+.dualArrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #fdeae1;
+  color: #9e3d28;
+  font-weight: 700;
+}
+
+.funnelSection {
+  margin-top: 26px;
+  padding: 22px;
+  border-radius: 20px;
+  border: 1px solid #ead6cb;
+  background: linear-gradient(160deg, #fffdfb 0%, #fbf2ec 100%);
+  box-shadow: 0 12px 28px #7c384510;
+  display: grid;
+  gap: 18px;
+}
+
+.funnelHeader {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.funnelHeader h2 {
+  margin: 8px 0 4px;
+  font-size: 1.35rem;
+  letter-spacing: -0.03em;
+}
+
+.funnelHeader p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #6b5851;
+}
+
+.funnelColumns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 880px) {
+  .funnelColumns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.funnelColumn {
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid #ead5ca;
+  background: #fffdfb;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.funnelColumnHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f2e2d9;
+}
+
+.funnelColumnHead strong {
+  display: block;
+  font-size: 0.92rem;
+}
+
+.funnelColumnHead small {
+  display: block;
+  font-size: 0.74rem;
+  color: #7c665d;
+}
+
+.funnelCount {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #fdeae1;
+  color: #9e3d28;
+  font-size: 0.78rem;
+  font-weight: 760;
+}
+
+.funnelEmpty {
+  margin: 8px 0;
+  font-size: 0.81rem;
+  color: #8b746a;
+}
+
+.funnelCardStack {
+  display: grid;
+  gap: 9px;
+}
+
+.funnelMiniCard {
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid #ead6cb;
+  background: #fdf9f6;
+  display: grid;
+  gap: 8px;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.funnelMiniCard:hover {
+  transform: translateY(-2px);
+  border-color: #c86753;
+  box-shadow: 0 8px 18px #7c384512;
+}
+
+.funnelCardTitleBtn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  display: grid;
+  gap: 3px;
+  color: inherit;
+}
+
+.funnelCardTitleBtn strong {
+  font-size: 0.86rem;
+  color: #2f2320;
+}
+
+.funnelCardTitleBtn span {
+  font-size: 0.77rem;
+  color: #6b5851;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.funnelMoveRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.funnelMoveBtn {
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid #e4cdc1;
+  background: #ffffff;
+  color: #5b473f;
+  font-size: 0.72rem;
+  font-weight: 630;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.funnelMoveBtn:hover {
+  border-color: #c86753;
+  background: #fdeae0;
+}
+
+.funnelMoveBtnActive {
+  background: #b34232;
+  border-color: #963327;
+  color: #ffffff;
+}
+
+:global(html[data-theme="dark"]) .diagnoseBox,
+:global(html[data-theme="dark"]) .funnelSection,
+:global(html[data-theme="dark"]) .funnelColumn,
+:global(html[data-theme="dark"]) .funnelMiniCard,
+:global(html[data-theme="dark"]) .dualChainStep {
+  background: #1b1615;
+  border-color: #3a2d28;
+  color: #f3eae6;
+}
+
+:global(html[data-theme="dark"]) .dualChainStep textarea,
+:global(html[data-theme="dark"]) .funnelMoveBtn {
+  background: #14100f;
+  border-color: #3d2f2b;
+  color: #e6dad5;
+}
+
+:global(html[data-theme="dark"]) .funnelMoveBtnActive {
+  background: #c85a47;
+  border-color: #e57e63;
+  color: #ffffff;
+}
+
+:global(html[data-theme="dark"]) .funnelCardTitleBtn strong {
+  color: #f5ece8;
+}
+
+:global(html[data-theme="dark"]) .funnelCardTitleBtn span,
+:global(html[data-theme="dark"]) .funnelHeader p,
+:global(html[data-theme="dark"]) .diagnoseTop p {
+  color: #cbb8b0;
+}
