@@ -395,6 +395,14 @@ export default function Workspace() {
   const [authorityAnswers, setAuthorityAnswers] = useState<Record<string, string>>(DEFAULT_MCQ_ANSWERS);
   const [authorityCustom, setAuthorityCustom] = useState<AuthorityCustomInputs>(DEFAULT_CUSTOM_ANSWERS);
   const [authoritySaving, setAuthoritySaving] = useState(false);
+  // The pre-workspace questionnaire saves as you go, like the Authority page.
+  const [authoritySaveState, setAuthoritySaveState] = useState<"idle" | "saving" | "saved" | "error">(
+    "idle"
+  );
+  const authorityDraftRef = useRef({ answers: DEFAULT_MCQ_ANSWERS, custom: DEFAULT_CUSTOM_ANSWERS });
+  const authoritySaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const authoritySaveSeq = useRef(0);
+  const authorityPersistRef = useRef(persistAuthorityDraft);
   const [connectorsOpen, setConnectorsOpen] = useState(false);
   const [skillsList, setSkillsList] = useState<SkillSummary[]>([]);
   const [toolsList, setToolsList] = useState<ToolSummary[]>([]);
@@ -414,6 +422,87 @@ export default function Workspace() {
 
   const busy = running !== undefined;
   const signedIn = Boolean(user);
+
+  useEffect(() => {
+    authorityDraftRef.current = { answers: authorityAnswers, custom: authorityCustom };
+  }, [authorityAnswers, authorityCustom]);
+
+  useEffect(() => {
+    authorityPersistRef.current = persistAuthorityDraft;
+  });
+
+  useEffect(
+    () => () => {
+      if (authoritySaveTimer.current) clearTimeout(authoritySaveTimer.current);
+    },
+    []
+  );
+
+  async function persistAuthorityDraft(
+    answers: Record<string, string>,
+    custom: AuthorityCustomInputs
+  ) {
+    const seq = ++authoritySaveSeq.current;
+    setAuthoritySaveState("saving");
+    try {
+      const generated = await generateAndSaveAuthority(
+        {
+          authority_id: userAuthority?.authority_id,
+          founder_name: profile.founder_name || user?.full_name || "Founder",
+          mcq_answers: answers,
+          custom_answers: custom,
+        },
+        user?.user_id
+      );
+      if (seq !== authoritySaveSeq.current) return;
+      setUserAuthority(generated);
+      setProfile((prev) => ({
+        ...prev,
+        founder_name: generated.founder_name || prev.founder_name,
+        bio: generated.bio || prev.bio,
+        skills_text: generated.skills_text || prev.skills_text,
+        category: generated.category || prev.category,
+        available_hours: generated.available_hours || prev.available_hours,
+        budget_usd: generated.budget_usd ?? prev.budget_usd,
+        time_horizon_months: generated.time_horizon_months || prev.time_horizon_months,
+      }));
+      setAuthoritySaveState("saved");
+    } catch {
+      if (seq === authoritySaveSeq.current) setAuthoritySaveState("error");
+    }
+  }
+
+  // Debounced so quick successive picks and typing produce one profile update.
+  function scheduleAuthoritySave(delay: number) {
+    if (authoritySaveTimer.current) clearTimeout(authoritySaveTimer.current);
+    authoritySaveTimer.current = setTimeout(() => {
+      authoritySaveTimer.current = null;
+      const draft = authorityDraftRef.current;
+      void authorityPersistRef.current(draft.answers, draft.custom);
+    }, delay);
+  }
+
+  function updateAuthorityDraft(
+    patch: Partial<typeof authorityDraftRef.current>,
+    delay: number
+  ) {
+    authorityDraftRef.current = { ...authorityDraftRef.current, ...patch };
+    scheduleAuthoritySave(delay);
+  }
+
+  function updateAuthorityCustom(patch: Partial<AuthorityCustomInputs>, delay = 900) {
+    const next = { ...authorityDraftRef.current.custom, ...patch } as AuthorityCustomInputs;
+    setAuthorityCustom(next);
+    updateAuthorityDraft({ custom: next }, delay);
+  }
+
+  function flushAuthoritySave() {
+    if (!authoritySaveTimer.current) return;
+    clearTimeout(authoritySaveTimer.current);
+    authoritySaveTimer.current = null;
+    const draft = authorityDraftRef.current;
+    void authorityPersistRef.current(draft.answers, draft.custom);
+  }
 
   const activeSession = sessions.find((s) => s.id === activeSessionId);
   const turns = activeSession?.turns ?? [];
@@ -3189,18 +3278,37 @@ export default function Workspace() {
           <div className={styles.modalCard} style={{ maxWidth: "580px" }}>
             <div className={styles.modalHeader}>
               <h2 id="authority-gate-title">👑 Tell us about you before starting</h2>
-              <button
-                type="button"
-                className={styles.iconButton}
-                onClick={() => {
-                  window.localStorage.setItem(onboardingKeyForUser(user?.user_id), "1");
-                  setAuthorityGateOpen(false);
-                }}
-                aria-label="Skip setup for now"
-                title="Skip for now"
-              >
-                <X size={16} />
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                {authoritySaveState !== "idle" && (
+                  <span
+                    className={`${styles.authoritySavePill} ${
+                      authoritySaveState === "saving"
+                        ? styles.authoritySavePillSaving
+                        : authoritySaveState === "saved"
+                          ? styles.authoritySavePillSaved
+                          : styles.authoritySavePillError
+                    }`}
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <span className={styles.authoritySaveDot} aria-hidden="true" />
+                    {authoritySaveState === "saving" ? "Saving…" : authoritySaveState === "saved" ? "Saved" : "Not saved"}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className={styles.iconButton}
+                  onClick={() => {
+                    flushAuthoritySave();
+                    window.localStorage.setItem(onboardingKeyForUser(user?.user_id), "1");
+                    setAuthorityGateOpen(false);
+                  }}
+                  aria-label="Skip setup for now"
+                  title="Skip for now"
+                >
+                  <X size={16} />
+                </button>
+              </div>
             </div>
             <div className={styles.modalBody} style={{ display: "grid", gap: "14px" }}>
               <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--muted)" }}>
@@ -3241,7 +3349,8 @@ export default function Workspace() {
                           id="ws-auth-role"
                           placeholder="e.g. Math Teacher, University Student, Graphic Designer"
                           value={authorityCustom.role_summary}
-                          onChange={(e) => setAuthorityCustom((prev) => ({ ...prev, role_summary: e.target.value }))}
+                          onChange={(e) => updateAuthorityCustom({ role_summary: e.target.value })}
+                          onBlur={() => scheduleAuthoritySave(0)}
                           style={{
                             width: "100%",
                             padding: "9px 11px",
@@ -3265,7 +3374,8 @@ export default function Workspace() {
                           id="ws-auth-buyer"
                           placeholder="e.g. exam students, small cafés, busy freelancers"
                           value={authorityCustom.target_buyer_custom}
-                          onChange={(e) => setAuthorityCustom((prev) => ({ ...prev, target_buyer_custom: e.target.value }))}
+                          onChange={(e) => updateAuthorityCustom({ target_buyer_custom: e.target.value })}
+                          onBlur={() => scheduleAuthoritySave(0)}
                           style={{
                             width: "100%",
                             padding: "9px 11px",
@@ -3293,10 +3403,12 @@ export default function Workspace() {
                           max={100}
                           placeholder={q.customPlaceholder}
                           value={authorityCustom.q5_hours_custom ?? ""}
-                          onChange={(e) => {
-                            const val = e.target.value ? Number(e.target.value) : undefined;
-                            setAuthorityCustom((prev) => ({ ...prev, q5_hours_custom: val }));
-                          }}
+                          onChange={(e) =>
+                            updateAuthorityCustom({
+                              q5_hours_custom: e.target.value ? Number(e.target.value) : undefined,
+                            })
+                          }
+                          onBlur={() => scheduleAuthoritySave(0)}
                           style={{
                             width: "100%",
                             padding: "9px 11px",
@@ -3317,10 +3429,12 @@ export default function Workspace() {
                             max={1000000}
                             placeholder="Budget USD (e.g. 50)"
                             value={authorityCustom.q6_budget_custom ?? ""}
-                            onChange={(e) => {
-                              const val = e.target.value ? Number(e.target.value) : undefined;
-                              setAuthorityCustom((prev) => ({ ...prev, q6_budget_custom: val }));
-                            }}
+                            onChange={(e) =>
+                              updateAuthorityCustom({
+                                q6_budget_custom: e.target.value ? Number(e.target.value) : undefined,
+                              })
+                            }
+                            onBlur={() => scheduleAuthoritySave(0)}
                             style={{
                               width: "100%",
                               padding: "9px 11px",
@@ -3338,10 +3452,12 @@ export default function Workspace() {
                             max={60}
                             placeholder="Months (e.g. 3)"
                             value={authorityCustom.q6_horizon_custom ?? ""}
-                            onChange={(e) => {
-                              const val = e.target.value ? Number(e.target.value) : undefined;
-                              setAuthorityCustom((prev) => ({ ...prev, q6_horizon_custom: val }));
-                            }}
+                            onChange={(e) =>
+                              updateAuthorityCustom({
+                                q6_horizon_custom: e.target.value ? Number(e.target.value) : undefined,
+                              })
+                            }
+                            onBlur={() => scheduleAuthoritySave(0)}
                             style={{
                               width: "100%",
                               padding: "9px 11px",
@@ -3361,8 +3477,9 @@ export default function Workspace() {
                           placeholder={q.customPlaceholder}
                           value={String(authorityCustom[customKey] ?? "")}
                           onChange={(e) =>
-                            setAuthorityCustom((prev) => ({ ...prev, [`${q.id}_custom`]: e.target.value }))
+                            updateAuthorityCustom({ [`${q.id}_custom`]: e.target.value } as Partial<AuthorityCustomInputs>)
                           }
+                          onBlur={() => scheduleAuthoritySave(0)}
                           style={{
                             width: "100%",
                             padding: "9px 11px",
@@ -3392,7 +3509,10 @@ export default function Workspace() {
                             className={`${styles.authorityOptionBtn} ${isSelected ? styles.authorityOptionBtnSelected : ""}`}
                             aria-pressed={isSelected}
                             onClick={() => {
-                              setAuthorityAnswers((prev) => ({ ...prev, [q.id]: opt.value }));
+                              if (authorityDraftRef.current.answers[q.id] === opt.value) return;
+                              const next = { ...authorityDraftRef.current.answers, [q.id]: opt.value };
+                              setAuthorityAnswers(next);
+                              updateAuthorityDraft({ answers: next }, 400);
                             }}
                           >
                             <span className={styles.authorityOptionTop}>
@@ -3419,6 +3539,7 @@ export default function Workspace() {
                   className="button button-outline"
                   style={{ minHeight: "36px" }}
                   onClick={() => {
+                    flushAuthoritySave();
                     window.localStorage.setItem(onboardingKeyForUser(user?.user_id), "1");
                     setAuthorityGateOpen(false);
                   }}
@@ -3453,7 +3574,13 @@ export default function Workspace() {
                       style={{ minHeight: "36px" }}
                       disabled={authoritySaving}
                       onClick={async () => {
+                        // The debounced save for the latest edit is already covered here.
+                        if (authoritySaveTimer.current) {
+                          clearTimeout(authoritySaveTimer.current);
+                          authoritySaveTimer.current = null;
+                        }
                         setAuthoritySaving(true);
+                        setAuthoritySaveState("saving");
                         try {
                           const generated = await generateAndSaveAuthority(
                             {
@@ -3474,7 +3601,9 @@ export default function Workspace() {
                             budget_usd: generated.budget_usd ?? prev.budget_usd,
                             time_horizon_months: generated.time_horizon_months || prev.time_horizon_months,
                           }));
+                          setAuthoritySaveState("saved");
                         } catch {
+                          setAuthoritySaveState("error");
                           // Even offline, save flag cleanly so user enters workspace
                         } finally {
                           window.localStorage.setItem(onboardingKeyForUser(user?.user_id), "1");

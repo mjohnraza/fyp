@@ -2687,6 +2687,53 @@
   border-color: #a93f32;
 }
 
+.authoritySavePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.authoritySaveDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.authoritySavePillSaving {
+  color: #9e3d28;
+}
+
+.authoritySavePillSaving .authoritySaveDot {
+  animation: authoritySavePulse 0.9s ease-in-out infinite;
+}
+
+.authoritySavePillSaved {
+  color: #256b41;
+}
+
+.authoritySavePillError {
+  color: #a33427;
+}
+
+@keyframes authoritySavePulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 :global(html[data-theme="dark"]) .authorityOptionBtn:hover {
   background: rgba(229, 126, 99, 0.12);
   border-color: #e57e63;
@@ -2704,4 +2751,16 @@
 :global(html[data-theme="dark"]) .authorityOptionMarkActive {
   background: #c2564a;
   border-color: #c2564a;
+}
+
+:global(html[data-theme="dark"]) .authoritySavePillSaving {
+  color: #f0a58d;
+}
+
+:global(html[data-theme="dark"]) .authoritySavePillSaved {
+  color: #86d3a4;
+}
+
+:global(html[data-theme="dark"]) .authoritySavePillError {
+  color: #f0a196;
 }
