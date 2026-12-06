@@ -55,19 +55,34 @@ export default function AuthorityView() {
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState("");
 
-  // Clicking an option saves the profile right away, so keep the newest
-  // answers in refs for the debounced save and ignore stale responses.
-  const draftRef = useRef({ answers: mcqAnswers, custom: customAnswers });
+  // Every editable field (options, written answers, name) shares one draft, so a
+  // debounced auto-save always sends the newest values even when the user keeps typing.
+  const draftRef = useRef({ answers: mcqAnswers, custom: customAnswers, founderName: "" });
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveSeq = useRef(0);
+  const lastSavedRef = useRef("");
+  const persistRef = useRef(persistAnswers);
+  // Set as soon as the user edits anything, so a slow initial load cannot
+  // overwrite a fresh click or typed answer with the older saved record.
+  const dirtyRef = useRef(false);
 
   useEffect(() => {
-    draftRef.current = { answers: mcqAnswers, custom: customAnswers };
-  }, [mcqAnswers, customAnswers]);
+    draftRef.current = { answers: mcqAnswers, custom: customAnswers, founderName };
+  }, [mcqAnswers, customAnswers, founderName]);
+
+  useEffect(() => {
+    persistRef.current = persistAnswers;
+  });
 
   useEffect(
     () => () => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
+      if (saveTimer.current) {
+        clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+        // Flush a pending edit so leaving the page never loses typed text.
+        const draft = draftRef.current;
+        void persistRef.current(draft.answers, draft.custom, true, draft.founderName);
+      }
     },
     []
   );
@@ -91,24 +106,47 @@ export default function AuthorityView() {
       }
 
       const latest = await fetchLatestAuthority(currentUserId || undefined);
-      if (latest) {
+      if (latest && !dirtyRef.current) {
         setAuthority(latest);
-        setFounderName(latest.founder_name || currentFullName || "Founder");
-        if (latest.mcq_answers && Object.keys(latest.mcq_answers).length > 0) {
-          setMcqAnswers({ ...DEFAULT_MCQ_ANSWERS, ...latest.mcq_answers });
-        }
-        if (latest.custom_answers) {
-          setCustomAnswers(normalizeCustomAnswers(latest.custom_answers));
-        }
+        const loadedName = latest.founder_name || currentFullName || "Founder";
+        setFounderName(loadedName);
+        const loadedAnswers =
+          latest.mcq_answers && Object.keys(latest.mcq_answers).length > 0
+            ? { ...DEFAULT_MCQ_ANSWERS, ...latest.mcq_answers }
+            : DEFAULT_MCQ_ANSWERS;
+        const loadedCustom = normalizeCustomAnswers(latest.custom_answers);
+        setMcqAnswers(loadedAnswers);
+        setCustomAnswers(loadedCustom);
+        // Remember what the server already has so blurring an untouched field
+        // does not trigger a redundant profile rebuild.
+        lastSavedRef.current = answerSignature(loadedAnswers, loadedCustom, loadedName);
       }
     })();
   }, []);
 
+  function answerSignature(
+    answers: Record<string, string>,
+    custom: AuthorityCustomInputs,
+    name: string
+  ): string {
+    return JSON.stringify({
+      answers,
+      custom: normalizeCustomAnswers(custom),
+      name: name.trim(),
+    });
+  }
+
   async function persistAnswers(
     answers: Record<string, string>,
     custom: AuthorityCustomInputs,
-    silentUpdate: boolean
+    silentUpdate: boolean,
+    nameOverride?: string,
+    force = false
   ) {
+    const effectiveName = (nameOverride ?? founderName).trim() || accountName || "Founder";
+    const signature = answerSignature(answers, custom, effectiveName);
+    // Typed fields blur, re-render and re-schedule often; skip identical saves.
+    if (!force && signature === lastSavedRef.current) return;
     const seq = ++saveSeq.current;
     setGenerating(true);
     if (!silentUpdate) setNotice("");
@@ -116,12 +154,13 @@ export default function AuthorityView() {
       const result = await generateAndSaveAuthority(
         {
           authority_id: authority?.authority_id,
-          founder_name: founderName.trim() || accountName || "Founder",
+          founder_name: effectiveName,
           mcq_answers: answers,
           custom_answers: normalizeCustomAnswers(custom),
         },
         userId || undefined
       );
+      lastSavedRef.current = signature;
       if (seq !== saveSeq.current) return;
       setAuthority(result);
       if (typeof window !== "undefined") {
@@ -141,33 +180,60 @@ export default function AuthorityView() {
   }
 
   function handleGenerate() {
-    void persistAnswers(mcqAnswers, customAnswers, false);
+    void persistAnswers(mcqAnswers, customAnswers, false, founderName, true);
   }
 
-  // Debounced auto-save so quick successive clicks produce one profile update.
-  function queueAuthorityUpdate(nextAnswers: Record<string, string>) {
-    draftRef.current = { answers: nextAnswers, custom: draftRef.current.custom };
+  // Debounced auto-save so quick successive edits produce one profile update.
+  function scheduleSave(delay: number) {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
-      void persistAnswers(nextAnswers, draftRef.current.custom, true);
-    }, 400);
+      saveTimer.current = null;
+      const draft = draftRef.current;
+      void persistAnswers(draft.answers, draft.custom, true, draft.founderName);
+    }, delay);
   }
 
+  function updateDraft(patch: Partial<typeof draftRef.current>, delay: number) {
+    dirtyRef.current = true;
+    draftRef.current = { ...draftRef.current, ...patch };
+    scheduleSave(delay);
+  }
+
+  // Every click selects. Clearing is explicit, so a second click on the same
+  // option never looks like a dead click.
   function handleOptionPick(questionId: string, value: string) {
-    const next = { ...draftRef.current.answers };
-    if (next[questionId] === value) {
-      delete next[questionId];
-    } else {
-      next[questionId] = value;
-    }
+    if (draftRef.current.answers[questionId] === value) return;
+    const next = { ...draftRef.current.answers, [questionId]: value };
     setMcqAnswers(next);
-    queueAuthorityUpdate(next);
+    updateDraft({ answers: next }, 400);
+  }
+
+  function handleClearOption(questionId: string) {
+    const next = { ...draftRef.current.answers };
+    delete next[questionId];
+    setMcqAnswers(next);
+    updateDraft({ answers: next }, 400);
   }
 
   function handleQuickRolePick(roleKey: string) {
     const next = { ...draftRef.current.answers, q1_focus: roleKey };
     setMcqAnswers(next);
-    queueAuthorityUpdate(next);
+    updateDraft({ answers: next }, 400);
+  }
+
+  // Typed answers auto-save too, slightly later than clicks so typing keeps up.
+  function handleCustomFieldChange(
+    key: keyof AuthorityCustomInputs,
+    value: string | number | undefined
+  ) {
+    const next = { ...draftRef.current.custom, [key]: value } as AuthorityCustomInputs;
+    setCustomAnswers(next);
+    updateDraft({ custom: next }, 900);
+  }
+
+  function handleFounderNameChange(value: string) {
+    setFounderName(value);
+    updateDraft({ founderName: value }, 900);
   }
 
   function handleApplyToWorkspace() {
@@ -229,7 +295,7 @@ export default function AuthorityView() {
 
             <div className={styles.cardBody}>
               <p style={{ margin: 0, fontSize: "0.78rem", color: "var(--muted)" }}>
-                Pick an option and your Authority profile updates automatically. Tap the same option again to clear it.
+                Pick an option or type your own answer — your Authority profile saves automatically.
               </p>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
@@ -239,7 +305,8 @@ export default function AuthorityView() {
                     id="auth-founder-name"
                     className={styles.input}
                     value={founderName}
-                    onChange={(e) => setFounderName(e.target.value)}
+                    onChange={(e) => handleFounderNameChange(e.target.value)}
+                    onBlur={() => scheduleSave(0)}
                     placeholder="Your name"
                   />
                 </div>
@@ -249,7 +316,8 @@ export default function AuthorityView() {
                     id="auth-role-summary"
                     className={styles.input}
                     value={customAnswers.role_summary}
-                    onChange={(e) => setCustomAnswers((prev) => ({ ...prev, role_summary: e.target.value }))}
+                    onChange={(e) => handleCustomFieldChange("role_summary", e.target.value)}
+                    onBlur={() => scheduleSave(0)}
                     placeholder="e.g. Math Teacher, CS Student"
                   />
                 </div>
@@ -261,7 +329,8 @@ export default function AuthorityView() {
                   id="auth-target-buyer"
                   className={styles.input}
                   value={customAnswers.target_buyer_custom}
-                  onChange={(e) => setCustomAnswers((prev) => ({ ...prev, target_buyer_custom: e.target.value }))}
+                  onChange={(e) => handleCustomFieldChange("target_buyer_custom", e.target.value)}
+                  onBlur={() => scheduleSave(0)}
                   placeholder="e.g. college students preparing for exams, local shops, busy founders"
                 />
               </div>
@@ -346,10 +415,13 @@ export default function AuthorityView() {
                               className={styles.input}
                               placeholder={q.customPlaceholder}
                               value={customAnswers.q5_hours_custom ?? ""}
-                              onChange={(e) => {
-                                const val = e.target.value ? Number(e.target.value) : undefined;
-                                setCustomAnswers((prev) => ({ ...prev, q5_hours_custom: val }));
-                              }}
+                              onChange={(e) =>
+                                handleCustomFieldChange(
+                                  "q5_hours_custom",
+                                  e.target.value ? Number(e.target.value) : undefined
+                                )
+                              }
+                              onBlur={() => scheduleSave(0)}
                             />
                           ) : q.id === "q6_budget" ? (
                             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
@@ -361,10 +433,13 @@ export default function AuthorityView() {
                                 className={styles.input}
                                 placeholder="Budget USD (e.g. 50)"
                                 value={customAnswers.q6_budget_custom ?? ""}
-                                onChange={(e) => {
-                                  const val = e.target.value ? Number(e.target.value) : undefined;
-                                  setCustomAnswers((prev) => ({ ...prev, q6_budget_custom: val }));
-                                }}
+                                onChange={(e) =>
+                                  handleCustomFieldChange(
+                                    "q6_budget_custom",
+                                    e.target.value ? Number(e.target.value) : undefined
+                                  )
+                                }
+                                onBlur={() => scheduleSave(0)}
                               />
                               <input
                                 type="number"
@@ -373,10 +448,13 @@ export default function AuthorityView() {
                                 className={styles.input}
                                 placeholder="Months (e.g. 3)"
                                 value={customAnswers.q6_horizon_custom ?? ""}
-                                onChange={(e) => {
-                                  const val = e.target.value ? Number(e.target.value) : undefined;
-                                  setCustomAnswers((prev) => ({ ...prev, q6_horizon_custom: val }));
-                                }}
+                                onChange={(e) =>
+                                  handleCustomFieldChange(
+                                    "q6_horizon_custom",
+                                    e.target.value ? Number(e.target.value) : undefined
+                                  )
+                                }
+                                onBlur={() => scheduleSave(0)}
                               />
                             </div>
                           ) : (
@@ -387,12 +465,8 @@ export default function AuthorityView() {
                               style={{ resize: "vertical", minHeight: 68 }}
                               placeholder={q.customPlaceholder}
                               value={String(customAnswers[customKey] ?? "")}
-                              onChange={(e) =>
-                                setCustomAnswers((prev) => ({
-                                  ...prev,
-                                  [`${q.id}_custom`]: e.target.value,
-                                }))
-                              }
+                              onChange={(e) => handleCustomFieldChange(customKey, e.target.value)}
+                              onBlur={() => scheduleSave(0)}
                             />
                           )}
                         </div>
@@ -427,7 +501,7 @@ export default function AuthorityView() {
                           <button
                             type="button"
                             className={styles.mcqClearBtn}
-                            onClick={() => handleOptionPick(q.id, chosenValue)}
+                            onClick={() => handleClearOption(q.id)}
                           >
                             Clear this choice
                           </button>
