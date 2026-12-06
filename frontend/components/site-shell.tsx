@@ -123,7 +123,7 @@ export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: bool
         <a className="nav-section-link" href={sectionHref("#workflow", isLanding)} onClick={close}>How it works</a>
       </div>
       <div className="nav-actions">
-        <ThemeToggleButton className="backPill" />
+        <ThemeToggleButton className="button button-soft nav-preview" />
         {!isLanding ? (
           <>
             <Link href="/vault" className="button button-soft nav-preview" onClick={close}>🎁 Vault</Link>

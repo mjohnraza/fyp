@@ -185,6 +185,34 @@
   background: linear-gradient(160deg, #fffdfb 0%, #fbf2ec 100%);
   box-shadow: 0 8px 22px #7c38450b;
   overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stepCard:hover {
+  transform: translateY(-2px);
+  border-color: #c86753;
+  box-shadow: 0 12px 26px #7c384514;
+}
+
+.toggleArrowBadge {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fae8de;
+  border: 1px solid #eccbc0;
+  color: #8f3628;
+  flex-shrink: 0;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, color 0.18s ease;
+}
+
+.toggleArrowBadgeOpen {
+  transform: rotate(90deg);
+  background: #b34232;
+  border-color: #963327;
+  color: #ffffff;
 }
 
 .stepCardHeader {
@@ -762,4 +790,25 @@
 
 :global(html[data-theme="dark"]) .stepBar {
   border-top-color: #322622;
+}
+
+:global(html[data-theme="dark"]) .toggleArrowBadge {
+  background: #2b1a16;
+  border-color: #5c3329;
+  color: #f5aa96;
+}
+
+:global(html[data-theme="dark"]) .toggleArrowBadgeOpen {
+  background: #c85a47;
+  border-color: #e57e63;
+  color: #ffffff;
+}
+
+:global(html[data-theme="dark"]) .stepCard:hover,
+:global(html[data-theme="dark"]) .stepToggleBtn:hover,
+:global(html[data-theme="dark"]) .variantCard:hover,
+:global(html[data-theme="dark"]) .presetBtn:hover,
+:global(html[data-theme="dark"]) .channelBtn:hover {
+  border-color: #e0826a;
+  box-shadow: 0 10px 22px #00000055;
 }

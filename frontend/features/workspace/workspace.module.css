@@ -2630,3 +2630,43 @@
   background: radial-gradient(circle at 30% 25%, #e58d74, #b54d38);
   color: #160c0a;
 }
+
+.authorityOptionBtn {
+  text-align: left;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  display: grid;
+  gap: 3px;
+  transition:
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.18s ease,
+    background 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.authorityOptionBtn:hover {
+  transform: translateY(-2px);
+  border-color: #c86753;
+  background: rgba(200, 103, 83, 0.08);
+  box-shadow: 0 8px 18px rgba(130, 48, 34, 0.12);
+}
+
+.authorityOptionBtnSelected {
+  border-color: #a93f32;
+  background: rgba(180, 78, 60, 0.14);
+  box-shadow: 0 6px 16px rgba(158, 61, 40, 0.14);
+}
+
+:global(html[data-theme="dark"]) .authorityOptionBtn:hover {
+  background: rgba(229, 126, 99, 0.12);
+  border-color: #e57e63;
+}
+
+:global(html[data-theme="dark"]) .authorityOptionBtnSelected {
+  background: rgba(229, 126, 99, 0.18);
+  border-color: #e57e63;
+}

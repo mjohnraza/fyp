@@ -3149,21 +3149,12 @@ export default function Workspace() {
                           <button
                             key={opt.value}
                             type="button"
+                            className={`${styles.authorityOptionBtn} ${isSelected ? styles.authorityOptionBtnSelected : ""}`}
                             onClick={() => {
                               setAuthorityAnswers((prev) => ({ ...prev, [q.id]: opt.value }));
                               if (authorityStepIdx < HUMANIZED_AUTHORITY_MCQS.length - 1) {
                                 setAuthorityStepIdx((i) => i + 1);
                               }
-                            }}
-                            style={{
-                              textAlign: "left",
-                              padding: "10px 13px",
-                              borderRadius: "12px",
-                              border: isSelected ? "1.5px solid #a93f32" : "1px solid var(--line)",
-                              background: isSelected ? "rgba(180, 78, 60, 0.12)" : "var(--surface)",
-                              cursor: "pointer",
-                              display: "grid",
-                              gap: "2px",
                             }}
                           >
                             <strong style={{ fontSize: "0.87rem" }}>{opt.label}</strong>

@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  ChevronDown,
   ChevronRight,
   Copy,
   Download,
@@ -503,7 +502,9 @@ export default function SalesLabView() {
                 <strong>Who &amp; Channel</strong>
                 <small>{draft.customer_name || "Any buyer"} · {activeChannelName}</small>
               </span>
-              {openSteps.step1 ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+              <span className={`${styles.toggleArrowBadge} ${openSteps.step1 ? styles.toggleArrowBadgeOpen : ""}`}>
+                <ChevronRight size={14} aria-hidden="true" />
+              </span>
             </button>
 
             <button
@@ -516,7 +517,9 @@ export default function SalesLabView() {
                 <strong>Problem &amp; Offer</strong>
                 <small>{painPoint ? painPoint.slice(0, 24) : "Optional details"}</small>
               </span>
-              {openSteps.step2 ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+              <span className={`${styles.toggleArrowBadge} ${openSteps.step2 ? styles.toggleArrowBadgeOpen : ""}`}>
+                <ChevronRight size={14} aria-hidden="true" />
+              </span>
             </button>
 
             <button
@@ -529,7 +532,9 @@ export default function SalesLabView() {
                 <strong>Style &amp; Emojis</strong>
                 <small>{draft.custom_emojis}</small>
               </span>
-              {openSteps.step3 ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+              <span className={`${styles.toggleArrowBadge} ${openSteps.step3 ? styles.toggleArrowBadgeOpen : ""}`}>
+                <ChevronRight size={14} aria-hidden="true" />
+              </span>
             </button>
 
             <button
@@ -542,7 +547,9 @@ export default function SalesLabView() {
                 <strong>Message &amp; Send</strong>
                 <small>Option {draft.active_variant} ready</small>
               </span>
-              {openSteps.step4 ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+              <span className={`${styles.toggleArrowBadge} ${openSteps.step4 ? styles.toggleArrowBadgeOpen : ""}`}>
+                <ChevronRight size={14} aria-hidden="true" />
+              </span>
             </button>
           </div>
         </header>
@@ -567,7 +574,9 @@ export default function SalesLabView() {
                 </span>
                 <span className={styles.stepCardRight}>
                   <span className={styles.stepSummaryPill}>{activeChannelName}</span>
-                  {openSteps.step1 ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                  <span className={`${styles.toggleArrowBadge} ${openSteps.step1 ? styles.toggleArrowBadgeOpen : ""}`}>
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </span>
                 </span>
               </button>
 
@@ -662,7 +671,9 @@ export default function SalesLabView() {
                   <span className={styles.stepSummaryPill}>
                     {painPoint ? "Added" : "Optional"}
                   </span>
-                  {openSteps.step2 ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                  <span className={`${styles.toggleArrowBadge} ${openSteps.step2 ? styles.toggleArrowBadgeOpen : ""}`}>
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </span>
                 </span>
               </button>
 
@@ -743,7 +754,9 @@ export default function SalesLabView() {
                 </span>
                 <span className={styles.stepCardRight}>
                   <span className={styles.stepSummaryPill}>{draft.custom_emojis}</span>
-                  {openSteps.step3 ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                  <span className={`${styles.toggleArrowBadge} ${openSteps.step3 ? styles.toggleArrowBadgeOpen : ""}`}>
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </span>
                 </span>
               </button>
 
@@ -831,7 +844,9 @@ export default function SalesLabView() {
               </span>
               <span className={styles.stepCardRight}>
                 <span className={styles.stepSummaryPill}>Option {draft.active_variant}</span>
-                {openSteps.step4 ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                <span className={`${styles.toggleArrowBadge} ${openSteps.step4 ? styles.toggleArrowBadgeOpen : ""}`}>
+                  <ChevronRight size={14} aria-hidden="true" />
+                </span>
               </span>
             </button>
 
@@ -914,7 +929,9 @@ export default function SalesLabView() {
                     aria-expanded={showRepliesToggle}
                   >
                     <span>💬 Quick Reply Ideas (If they hesitate)</span>
-                    {showRepliesToggle ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                    <span className={`${styles.toggleArrowBadge} ${showRepliesToggle ? styles.toggleArrowBadgeOpen : ""}`}>
+                      <ChevronRight size={14} aria-hidden="true" />
+                    </span>
                   </button>
                   {showRepliesToggle && (
                     <div className={styles.subToggleBody}>
@@ -945,7 +962,9 @@ export default function SalesLabView() {
                     aria-expanded={showChannelsToggle}
                   >
                     <span>🔌 Turn Outreach Channels ON / OFF ({enabledChannelsCount} / {CHANNELS_META.length})</span>
-                    {showChannelsToggle ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                    <span className={`${styles.toggleArrowBadge} ${showChannelsToggle ? styles.toggleArrowBadgeOpen : ""}`}>
+                      <ChevronRight size={14} aria-hidden="true" />
+                    </span>
                   </button>
                   {showChannelsToggle && (
                     <div className={styles.subToggleBody}>
@@ -1020,7 +1039,9 @@ export default function SalesLabView() {
               </span>
               <span className={styles.stepCardRight}>
                 <span>{showSavedToggle ? "Hide" : "Show"}</span>
-                {showSavedToggle ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                <span className={`${styles.toggleArrowBadge} ${showSavedToggle ? styles.toggleArrowBadgeOpen : ""}`}>
+                  <ChevronRight size={14} aria-hidden="true" />
+                </span>
               </span>
             </button>
 

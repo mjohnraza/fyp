@@ -177,8 +177,19 @@ h1, .section h2, .decision h2 { line-height: 1.02; letter-spacing: -.06em; }
   box-shadow: 0 7px 25px #31150e12;
   backdrop-filter: blur(12px);
 }
-.nav-actions { display: flex; gap: 8px; margin-left: auto; }
-.site-header .button { min-height: 34px; padding: 5px 11px; font-size: var(--text-caption); white-space: nowrap; }
+.nav-actions { display: flex; gap: 8px; margin-left: auto; align-items: center; }
+.site-header .button {
+  min-height: 35px;
+  padding: 6px 12px;
+  font-size: var(--text-caption);
+  white-space: nowrap;
+  border-radius: 10px;
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1), box-shadow .18s ease, background .18s ease, border-color .18s ease;
+}
+.site-header .button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 18px rgba(138, 48, 34, 0.14);
+}
 @media (min-width: 801px) {
   .landing .site-header[data-compact="true"] .nav-links { gap: clamp(6px, 1.2vw, 16px); }
 }

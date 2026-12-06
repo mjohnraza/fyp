@@ -167,6 +167,13 @@
   border: 1px solid #ead5ca;
   background: #fffdfb;
   overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mcqCard:hover {
+  transform: translateY(-2px);
+  border-color: #c86753;
+  box-shadow: 0 10px 22px #7c384514;
 }
 
 .mcqTrigger {
@@ -181,10 +188,32 @@
   text-align: left;
   cursor: pointer;
   color: inherit;
+  transition: background 0.16s ease;
 }
 
 .mcqTrigger:hover {
   background: #fdf3ec;
+}
+
+.toggleArrowBadge {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fae8de;
+  border: 1px solid #eccbc0;
+  color: #8f3628;
+  flex-shrink: 0;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, color 0.18s ease;
+}
+
+.toggleArrowBadgeOpen {
+  transform: rotate(90deg);
+  background: #b34232;
+  border-color: #963327;
+  color: #ffffff;
 }
 
 .mcqQText {
@@ -367,6 +396,13 @@
   background: #fffdfb;
   display: grid;
   gap: 6px;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.intakeCard:hover {
+  transform: translateY(-2px);
+  border-color: #c86753;
+  box-shadow: 0 8px 18px #7c384512;
 }
 
 .intakeCard h4 {
@@ -406,6 +442,13 @@
   background: #fffdfb;
   display: grid;
   gap: 5px;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.intersectionCard:hover {
+  transform: translateY(-2px);
+  border-color: #c86753;
+  box-shadow: 0 8px 18px #7c384512;
 }
 
 .intersectionTop {
@@ -528,4 +571,24 @@
 :global(html[data-theme="dark"]) .heroBox h3,
 :global(html[data-theme="dark"]) .intakeCard h4 {
   color: #f29a85;
+}
+
+:global(html[data-theme="dark"]) .toggleArrowBadge {
+  background: #2b1a16;
+  border-color: #5c3329;
+  color: #f5aa96;
+}
+
+:global(html[data-theme="dark"]) .toggleArrowBadgeOpen {
+  background: #c85a47;
+  border-color: #e57e63;
+  color: #ffffff;
+}
+
+:global(html[data-theme="dark"]) .mcqCard:hover,
+:global(html[data-theme="dark"]) .intakeCard:hover,
+:global(html[data-theme="dark"]) .intersectionCard:hover,
+:global(html[data-theme="dark"]) .mcqOptionBtn:hover {
+  border-color: #e0826a;
+  box-shadow: 0 10px 22px #00000055;
 }

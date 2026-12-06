@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   GitMerge,
   Layers,
@@ -38,6 +37,8 @@ export default function AuthorityView() {
   const [mcqAnswers, setMcqAnswers] = useState<Record<string, string>>(DEFAULT_MCQ_ANSWERS);
   const [evidenceNote, setEvidenceNote] = useState("");
   const [openMcq, setOpenMcq] = useState<string>("q1_focus");
+  const [showIntakeToggle, setShowIntakeToggle] = useState(true);
+  const [showIntersectionsToggle, setShowIntersectionsToggle] = useState(true);
   const [showStages, setShowStages] = useState(false);
 
   const [authority, setAuthority] = useState<AuthorityProfileRecord | null>(null);
@@ -218,9 +219,11 @@ export default function AuthorityView() {
                         </small>
                         <strong>{q.question}</strong>
                       </span>
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                         <span className={styles.mcqAnswerBadge}>{chosenOption.label}</span>
-                        {isOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                        <span className={`${styles.toggleArrowBadge} ${isOpen ? styles.toggleArrowBadgeOpen : ""}`}>
+                          <ChevronRight size={14} aria-hidden="true" />
+                        </span>
                       </span>
                     </button>
 
@@ -317,74 +320,111 @@ export default function AuthorityView() {
                     </div>
                   </div>
 
-                  {/* Proposal Section 6.b: 4-Part Intake Breakdown */}
-                  <div className={styles.intakeGrid}>
-                    <div className={styles.intakeCard}>
-                      <h4>{authority.intake_breakdown.capability?.title || "1. Capability"}</h4>
-                      <div className={styles.chipList}>
-                        {(authority.intake_breakdown.capability?.detected_skills || []).map((sk) => (
-                          <span key={sk} className={styles.chip}>
-                            {sk}
-                          </span>
-                        ))}
+                  {/* Toggleable Proposal Section 6.b: 4-Part Intake Breakdown */}
+                  <div className={styles.mcqCard}>
+                    <button
+                      type="button"
+                      className={styles.mcqTrigger}
+                      aria-expanded={showIntakeToggle}
+                      onClick={() => setShowIntakeToggle((v) => !v)}
+                    >
+                      <span className={styles.mcqQText}>
+                        <small>Proposal Section 6.b</small>
+                        <strong>4-Part Intake Breakdown (Capability · Context · Constraints · Evidence)</strong>
+                      </span>
+                      <span className={`${styles.toggleArrowBadge} ${showIntakeToggle ? styles.toggleArrowBadgeOpen : ""}`}>
+                        <ChevronRight size={14} aria-hidden="true" />
+                      </span>
+                    </button>
+                    {showIntakeToggle && (
+                      <div className={styles.mcqOptions}>
+                        <div className={styles.intakeGrid}>
+                          <div className={styles.intakeCard}>
+                            <h4>{authority.intake_breakdown.capability?.title || "1. Capability"}</h4>
+                            <div className={styles.chipList}>
+                              {(authority.intake_breakdown.capability?.detected_skills || []).map((sk) => (
+                                <span key={sk} className={styles.chip}>
+                                  {sk}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className={styles.intakeCard}>
+                            <h4>{authority.intake_breakdown.context?.title || "2. Context"}</h4>
+                            <p>
+                              <strong>Buyers:</strong> {authority.intake_breakdown.context?.target_buyers}
+                            </p>
+                            <p>
+                              <strong>Channel:</strong> {authority.intake_breakdown.context?.preferred_channel}
+                            </p>
+                          </div>
+
+                          <div className={styles.intakeCard}>
+                            <h4>{authority.intake_breakdown.constraints?.title || "3. Constraints"}</h4>
+                            <p>
+                              {authority.available_hours} hours per week, ${authority.budget_usd} budget,{" "}
+                              {authority.time_horizon_months} month horizon.
+                            </p>
+                            <p>
+                              Checks flagged:{" "}
+                              <strong>{authority.intake_breakdown.constraints?.feasibility_flags ?? 0}</strong>
+                            </p>
+                          </div>
+
+                          <div className={styles.intakeCard}>
+                            <h4>{authority.intake_breakdown.evidence?.title || "4. Evidence"}</h4>
+                            <p>{authority.intake_breakdown.evidence?.readiness}</p>
+                            <p>
+                              <strong>Status:</strong> {authority.intake_breakdown.evidence?.verification_status}
+                            </p>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-
-                    <div className={styles.intakeCard}>
-                      <h4>{authority.intake_breakdown.context?.title || "2. Context"}</h4>
-                      <p>
-                        <strong>Buyers:</strong> {authority.intake_breakdown.context?.target_buyers}
-                      </p>
-                      <p>
-                        <strong>Channel:</strong> {authority.intake_breakdown.context?.preferred_channel}
-                      </p>
-                    </div>
-
-                    <div className={styles.intakeCard}>
-                      <h4>{authority.intake_breakdown.constraints?.title || "3. Constraints"}</h4>
-                      <p>
-                        {authority.available_hours} hours per week, ${authority.budget_usd} budget,{" "}
-                        {authority.time_horizon_months} month horizon.
-                      </p>
-                      <p>
-                        Checks flagged:{" "}
-                        <strong>{authority.intake_breakdown.constraints?.feasibility_flags ?? 0}</strong>
-                      </p>
-                    </div>
-
-                    <div className={styles.intakeCard}>
-                      <h4>{authority.intake_breakdown.evidence?.title || "4. Evidence"}</h4>
-                      <p>{authority.intake_breakdown.evidence?.readiness}</p>
-                      <p>
-                        <strong>Status:</strong> {authority.intake_breakdown.evidence?.verification_status}
-                      </p>
-                    </div>
+                    )}
                   </div>
 
-                  {/* Capability Intersections */}
-                  <div className={styles.field}>
-                    <label style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                      <GitMerge size={14} aria-hidden="true" />
-                      <span>Capability Intersections ({authority.capability_intersections.length})</span>
-                    </label>
-                    {authority.capability_intersections.map((inter) => (
-                      <div key={inter.intersection_id} className={styles.intersectionCard}>
-                        <div className={styles.intersectionTop}>
-                          <strong>{inter.cluster_names.join(" + ")}</strong>
-                          <span className={styles.scoreTag}>
-                            Uniqueness {Math.round(inter.uniqueness_score * 100)}%
-                          </span>
-                        </div>
-                        <div className={styles.chipList}>
-                          {inter.combined_capabilities.map((cap) => (
-                            <span key={cap} className={styles.chip}>
-                              {cap}
-                            </span>
-                          ))}
-                        </div>
-                        <p style={{ margin: 0, fontSize: "0.8rem" }}>{inter.leverage_description}</p>
+                  {/* Toggleable Capability Intersections */}
+                  <div className={styles.mcqCard}>
+                    <button
+                      type="button"
+                      className={styles.mcqTrigger}
+                      aria-expanded={showIntersectionsToggle}
+                      onClick={() => setShowIntersectionsToggle((v) => !v)}
+                    >
+                      <span className={styles.mcqQText}>
+                        <small>Intersection Miner</small>
+                        <strong style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                          <GitMerge size={14} aria-hidden="true" />
+                          <span>Capability Intersections ({authority.capability_intersections.length})</span>
+                        </strong>
+                      </span>
+                      <span className={`${styles.toggleArrowBadge} ${showIntersectionsToggle ? styles.toggleArrowBadgeOpen : ""}`}>
+                        <ChevronRight size={14} aria-hidden="true" />
+                      </span>
+                    </button>
+                    {showIntersectionsToggle && (
+                      <div className={styles.mcqOptions}>
+                        {authority.capability_intersections.map((inter) => (
+                          <div key={inter.intersection_id} className={styles.intersectionCard}>
+                            <div className={styles.intersectionTop}>
+                              <strong>{inter.cluster_names.join(" + ")}</strong>
+                              <span className={styles.scoreTag}>
+                                Uniqueness {Math.round(inter.uniqueness_score * 100)}%
+                              </span>
+                            </div>
+                            <div className={styles.chipList}>
+                              {inter.combined_capabilities.map((cap) => (
+                                <span key={cap} className={styles.chip}>
+                                  {cap}
+                                </span>
+                              ))}
+                            </div>
+                            <p style={{ margin: 0, fontSize: "0.8rem" }}>{inter.leverage_description}</p>
+                          </div>
+                        ))}
                       </div>
-                    ))}
+                    )}
                   </div>
 
                   {/* Contradictions if any */}
@@ -414,7 +454,9 @@ export default function AuthorityView() {
                           <span>Intake Processing Steps ({authority.fig2_handoff_stages.length})</span>
                         </strong>
                       </span>
-                      {showStages ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                      <span className={`${styles.toggleArrowBadge} ${showStages ? styles.toggleArrowBadgeOpen : ""}`}>
+                        <ChevronRight size={14} aria-hidden="true" />
+                      </span>
                     </button>
                     {showStages && (
                       <div className={styles.mcqOptions}>
