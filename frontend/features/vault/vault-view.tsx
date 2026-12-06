@@ -11,8 +11,9 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SiteFooter, SiteHeader } from "../../components/site-shell";
+import { resolveSavedFounderName } from "../authority/authority-store";
 import { currency, readable } from "../workspace/analysis-results";
 import {
   formatVaultMarkdown,
@@ -29,6 +30,7 @@ export default function VaultView() {
   const [query, setQuery] = useState("");
   const [modeFilter, setModeFilter] = useState<"all" | "pipeline" | "agent" | "chat">("all");
   const [copiedId, setCopiedId] = useState<string>();
+  const [savedFounderName, setSavedFounderName] = useState("");
 
   useEffect(() => {
     const loaded = loadVaultItems();
@@ -36,7 +38,31 @@ export default function VaultView() {
     if (loaded[0]) setSelectedId(loaded[0].id);
   }, []);
 
-  const filtered = items.filter((item) => {
+  useEffect(() => {
+    let cancelled = false;
+    void resolveSavedFounderName().then((name) => {
+      if (!cancelled && name) setSavedFounderName(name);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Older entries were saved with the literal placeholder "Founder"; show the
+  // name from the Authority profile instead of leaving the placeholder behind.
+  const displayItems = useMemo(
+    () =>
+      items.map((item) => {
+        const stored = item.founderName?.trim() ?? "";
+        const isPlaceholder = !stored || stored.toLowerCase() === "founder";
+        return isPlaceholder && savedFounderName
+          ? { ...item, founderName: savedFounderName }
+          : item;
+      }),
+    [items, savedFounderName]
+  );
+
+  const filtered = displayItems.filter((item) => {
     if (modeFilter !== "all" && item.mode !== modeFilter) return false;
     if (!query.trim()) return true;
     const q = query.toLowerCase();
@@ -51,8 +77,8 @@ export default function VaultView() {
 
   const activeItem = filtered.find((entry) => entry.id === selectedId) ?? filtered[0];
 
-  const unlockedCount = items.filter((entry) => Boolean(entry.pipelineResult?.founder_decision_memo)).length;
-  const scoredItems = items.filter((entry) => typeof entry.score === "number");
+  const unlockedCount = displayItems.filter((entry) => Boolean(entry.pipelineResult?.founder_decision_memo)).length;
+  const scoredItems = displayItems.filter((entry) => typeof entry.score === "number");
   const avgScore =
     scoredItems.length > 0
       ? scoredItems.reduce((acc, item) => acc + (item.score ?? 0), 0) / scoredItems.length
@@ -103,7 +129,7 @@ export default function VaultView() {
           <div className={styles.vaultStats}>
             <div className={styles.statPill}>
               <small>Saved items</small>
-              <strong>{items.length}</strong>
+              <strong>{displayItems.length}</strong>
             </div>
             <div className={styles.statPill}>
               <small>Memos unlocked</small>
