@@ -169,3 +169,18 @@ def test_harness_api_endpoints_end_to_end():
     r_cust_del = client.delete("/api/v1/customers/cust-test-1", headers=headers)
     assert r_cust_del.status_code == 200
     assert r_cust_del.json()["deleted"] is True
+
+    # Integrations module endpoints for all 7 outreach channels
+    r_int_list = client.get("/api/v1/integrations", headers=headers)
+    assert r_int_list.status_code == 200
+    channels = [c["channel"] for c in r_int_list.json()]
+    assert channels == ["whatsapp", "instagram", "telegram", "gmail", "substack", "reddit", "linkedin"]
+
+    r_int_on = client.post(
+        "/api/v1/integrations/whatsapp",
+        json={"enabled": True, "handle": "+923001234567", "automation_mode": "future_auto"},
+        headers=headers,
+    )
+    assert r_int_on.status_code == 200
+    assert r_int_on.json()["enabled"] is True
+    assert r_int_on.json()["handle"] == "+923001234567"

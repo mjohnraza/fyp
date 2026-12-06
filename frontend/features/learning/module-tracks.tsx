@@ -49,6 +49,10 @@ export function ModuleTracks({ activePath }: { activePath: string }) {
             <ShinyHeart size={14} />
             <span>Serve Your Customers</span>
           </Link>
+          <Link href="/integrations" className="backPill">
+            <span aria-hidden="true">🔌</span>
+            <span>Integrations</span>
+          </Link>
         </div>
         <div className="learning-subfolders-grid">
           {tracks.map((track) => {

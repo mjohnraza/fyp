@@ -17,6 +17,8 @@ from src.agentic_os.harness import (
     CustomerProfilePayload,
     HarnessReplyUpdateRequest,
     HarnessRunRequest,
+    IntegrationChannel,
+    IntegrationTogglePayload,
     UnifiedHarnessRouter,
 )
 
@@ -244,6 +246,28 @@ def remove_customer(
     if not deleted:
         raise HTTPException(status_code=404, detail="Customer profile not found.")
     return {"deleted": True, "customer_id": customer_id}
+
+
+@app.get("/api/v1/integrations")
+def list_channel_integrations(
+    current_user: PublicUser = Security(get_current_user, scopes=["pipeline:run"]),
+):
+    return harness_router_engine.store.list_integrations(user_id=current_user.user_id)
+
+
+@app.post("/api/v1/integrations/{channel}")
+def update_channel_integration(
+    channel: IntegrationChannel,
+    req: IntegrationTogglePayload,
+    current_user: PublicUser = Security(get_current_user, scopes=["pipeline:run"]),
+):
+    return harness_router_engine.store.upsert_integration(
+        user_id=current_user.user_id,
+        channel=channel,
+        enabled=req.enabled,
+        handle=req.handle,
+        automation_mode=req.automation_mode,
+    )
 
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent.parent

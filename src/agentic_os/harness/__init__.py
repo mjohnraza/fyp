@@ -8,6 +8,9 @@ from src.agentic_os.harness.protocol import (
     HarnessRunRequest,
     HarnessRunResponse,
     HarnessTarget,
+    IntegrationChannel,
+    IntegrationSettingRecord,
+    IntegrationTogglePayload,
     IntentClassification,
 )
 from src.agentic_os.harness.router_engine import UnifiedHarnessRouter

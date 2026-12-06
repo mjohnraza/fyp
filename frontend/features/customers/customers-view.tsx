@@ -7,13 +7,23 @@ import {
   Check,
   Copy,
   Edit3,
+  ExternalLink,
+  PlugZap,
   Plus,
   Search,
+  Send,
   Trash2,
 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
+import { CHANNELS_META, ChannelSymbol, type ChannelId } from "../../components/channel-icons";
 import { SiteFooter, SiteHeader } from "../../components/site-shell";
 import { ShinyHeart } from "../../components/theme-toggle";
+import {
+  fetchAllIntegrations,
+  loadLocalIntegrations,
+  updateIntegrationSetting,
+  type IntegrationSetting,
+} from "../integrations/integrations-store";
 import { readable } from "../workspace/analysis-results";
 import {
   deleteCustomerEverywhere,
@@ -41,6 +51,55 @@ const EMPTY_FORM = {
   notes: "",
 };
 
+function buildOutreachMessage(c: CustomerProfile, channelName: string): string {
+  const firstName = c.customer_name.split(/\s+/)[0] || c.customer_name;
+  const solution = c.solution_offer || "a done-for-you reliable system built around your team's workflow";
+  return (
+    `Hi ${firstName}! 👋 Saw what ${c.company || "your team"} is running into with ${c.pain_point.slice(0, 140)}.\n\n` +
+    `Most buyers I speak with notice the exact same symptoms (${(c.symptoms || "manual follow-ups & wasted hours").slice(0, 110)}) because the real root cause underneath is ${(c.root_cause || "fragile manual handoffs").slice(0, 110)}.\n\n` +
+    `Happy to share a short teardown or set up ${solution} — would a quick 10-min walkthrough on ${channelName} help?`
+  );
+}
+
+function buildChannelLaunchUrl(channel: ChannelId, contact: string, message: string): string {
+  const clean = (contact || "").trim();
+  const encoded = encodeURIComponent(message);
+  switch (channel) {
+    case "whatsapp": {
+      const digits = clean.replace(/[^0-9]/g, "");
+      return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+    }
+    case "instagram":
+      return clean.startsWith("http")
+        ? clean
+        : clean.startsWith("@")
+          ? `https://www.instagram.com/${clean.slice(1)}/`
+          : "https://www.instagram.com/direct/inbox/";
+    case "telegram":
+      return clean.startsWith("@")
+        ? `https://t.me/${clean.slice(1)}`
+        : clean.startsWith("http")
+          ? clean
+          : `https://t.me/share/url?text=${encoded}`;
+    case "gmail": {
+      const to = clean.includes("@") ? clean : "";
+      return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent("Quick idea for your workflow")}&body=${encoded}`;
+    }
+    case "substack":
+      return clean.startsWith("http") ? clean : "https://substack.com/chat";
+    case "reddit":
+      return clean.startsWith("u/")
+        ? `https://www.reddit.com/user/${clean.slice(2)}`
+        : "https://www.reddit.com/message/compose/";
+    case "linkedin":
+      return clean.includes("linkedin.com")
+        ? clean.startsWith("http")
+          ? clean
+          : `https://${clean}`
+        : "https://www.linkedin.com/messaging/";
+  }
+}
+
 export default function CustomersView() {
   const router = useRouter();
   const [customers, setCustomers] = useState<CustomerProfile[]>([]);
@@ -52,11 +111,18 @@ export default function CustomersView() {
   const [copiedId, setCopiedId] = useState<string>();
   const [saving, setSaving] = useState(false);
 
+  // Integrations + Reach Out state
+  const [integrations, setIntegrations] = useState<IntegrationSetting[]>(() => loadLocalIntegrations());
+  const [activeChannel, setActiveChannel] = useState<ChannelId>("whatsapp");
+  const [outreachDraft, setOutreachDraft] = useState("");
+  const [outreachNotice, setOutreachNotice] = useState("");
+
   useEffect(() => {
     void fetchAllCustomers().then((list) => {
       setCustomers(list);
       if (list[0]) setSelectedId(list[0].customer_id);
     });
+    void fetchAllIntegrations().then((items) => setIntegrations(items));
   }, []);
 
   const filtered = customers.filter((c) => {
@@ -73,6 +139,13 @@ export default function CustomersView() {
   });
 
   const activeCustomer = filtered.find((c) => c.customer_id === selectedId) ?? filtered[0];
+
+  useEffect(() => {
+    if (!activeCustomer) return;
+    const chMeta = CHANNELS_META.find((m) => m.id === activeChannel) ?? CHANNELS_META[0];
+    setOutreachDraft(buildOutreachMessage(activeCustomer, chMeta.name));
+    setOutreachNotice("");
+  }, [activeCustomer?.customer_id, activeChannel]);
 
   function openNewForm() {
     setForm(EMPTY_FORM);
@@ -138,7 +211,44 @@ export default function CustomersView() {
     }
   }
 
+  async function toggleQuickIntegration(channel: ChannelId) {
+    const current = integrations.find((i) => i.channel === channel) ?? {
+      channel,
+      enabled: false,
+      handle: "",
+      automation_mode: "future_auto" as const,
+    };
+    const updated = await updateIntegrationSetting(channel, {
+      enabled: !current.enabled,
+      handle: current.handle,
+      automation_mode: current.automation_mode,
+    });
+    setIntegrations(updated);
+  }
+
+  async function copyOutreach() {
+    if (!outreachDraft.trim()) return;
+    try {
+      await navigator.clipboard.writeText(outreachDraft);
+      setOutreachNotice("Copied outreach message to clipboard.");
+    } catch {
+      setOutreachNotice("Ready to send cleanly.");
+    }
+  }
+
+  async function queueFutureAutoOutreach(c: CustomerProfile) {
+    const chMeta = CHANNELS_META.find((m) => m.id === activeChannel)!;
+    const timestamp = new Date().toLocaleString();
+    const noteLine = `[${timestamp}] Queued ${chMeta.name} future automation draft for ${c.customer_name}.`;
+    const updatedNotes = c.notes ? `${noteLine}\n${c.notes}` : noteLine;
+    const saved = await syncCustomerToServer({ ...c, notes: updatedNotes });
+    setCustomers((prev) => prev.map((item) => (item.customer_id === saved.customer_id ? saved : item)));
+    setOutreachNotice(`🤖 Saved ${chMeta.name} outreach queue note — ready when future automation runs.`);
+  }
+
   const servingCount = customers.filter((c) => c.status === "Serving Asset" || c.status === "Retained").length;
+  const activeChannelSetting = integrations.find((i) => i.channel === activeChannel);
+  const activeChannelMeta = CHANNELS_META.find((m) => m.id === activeChannel) ?? CHANNELS_META[0];
 
   return (
     <div className={styles.page}>
@@ -174,6 +284,10 @@ export default function CustomersView() {
               <span aria-hidden="true">🎁</span>
               <span>Vault</span>
             </Link>
+            <Link href="/integrations" className="backPill">
+              <PlugZap size={14} aria-hidden="true" />
+              <span>Integrations</span>
+            </Link>
           </div>
         </div>
 
@@ -182,10 +296,10 @@ export default function CustomersView() {
             <span className={styles.kicker}>
               <ShinyHeart size={16} /> Serve Your Customers
             </span>
-            <h1>Customer Pain, Symptoms &amp; Root Cause CRM</h1>
+            <h1>Customer Pain, Symptoms &amp; Outreach CRM</h1>
             <p>
-              Store every customer profile with their real pain point, observable symptoms, underlying root cause, and
-              the compounding asset serving them.
+              Store customer profiles with their real pain point, observable symptoms, root cause, and reach out across
+              WhatsApp, Instagram, Telegram, Gmail, Substack, Reddit, and LinkedIn.
             </p>
           </div>
           <div className={styles.stats}>
@@ -203,6 +317,39 @@ export default function CustomersView() {
             </button>
           </div>
         </header>
+
+        {/* Quick ON/OFF Channel Toggles Strip */}
+        <section className={styles.integrationsStrip} aria-label="Outreach integrations quick toggles">
+          <div className={styles.integrationsStripLabel}>
+            <PlugZap size={15} aria-hidden="true" />
+            <span>Outreach Channels (Toggle ON/OFF):</span>
+          </div>
+          <div className={styles.channelSwitchRow}>
+            {CHANNELS_META.map((ch) => {
+              const isOn = Boolean(integrations.find((i) => i.channel === ch.id)?.enabled);
+              return (
+                <button
+                  key={ch.id}
+                  type="button"
+                  role="switch"
+                  aria-checked={isOn}
+                  className={`${styles.channelSwitchChip} ${isOn ? styles.channelSwitchChipOn : ""}`}
+                  onClick={() => void toggleQuickIntegration(ch.id)}
+                  title={`Toggle ${ch.name} (${isOn ? "ON" : "OFF"})`}
+                >
+                  <ChannelSymbol channel={ch.id} size={18} />
+                  <span>{ch.name}</span>
+                  <span className={`${styles.miniSwitch} ${isOn ? styles.miniSwitchOn : ""}`}>
+                    <span className={styles.miniKnob} />
+                  </span>
+                </button>
+              );
+            })}
+            <Link href="/integrations" className="backPill" style={{ minHeight: "30px", fontSize: "0.76rem" }}>
+              Configure →
+            </Link>
+          </div>
+        </section>
 
         <div className={styles.controls}>
           <div className={styles.searchWrap}>
@@ -244,14 +391,11 @@ export default function CustomersView() {
               <span aria-hidden="true">🎁</span>
               <span>Vault</span>
             </Link>
-            <Link href="/app" className="button button-outline" style={{ minHeight: "36px" }}>
-              Workspace
-            </Link>
           </div>
         </div>
 
         {editingId && (
-          <form className={styles.detailCol} style={{ marginBottom: "20px" }} onSubmit={handleSaveForm}>
+          <form className={`${styles.detailCol} ${styles.formShell}`} onSubmit={handleSaveForm}>
             <div className={styles.detailTop}>
               <h2>{editingId === "new" ? "New Customer Profile" : "Edit Customer Profile"}</h2>
               <button
@@ -290,10 +434,10 @@ export default function CustomersView() {
                 />
               </label>
               <label className={styles.field}>
-                Contact (Email / LinkedIn)
+                Outreach Handle / Contact (WhatsApp / Email / Social)
                 <input
                   value={form.contact}
-                  placeholder="e.g. ayesha@careflow.io"
+                  placeholder="e.g. +923001234567 or ayesha@careflow.io"
                   onChange={(e) => setForm((f) => ({ ...f, contact: e.target.value }))}
                 />
               </label>
@@ -374,11 +518,11 @@ export default function CustomersView() {
 
         {customers.length === 0 && !editingId ? (
           <section className={styles.emptyState}>
-            <ShinyHeart size={32} />
+            <ShinyHeart size={36} />
             <h2>No customer profiles saved yet</h2>
             <p>
               Add a customer directly here or click <strong>Serve Customer</strong> on any discovery response inside the
-              Founder Workspace to record their pain point, symptoms, and root cause.
+              Founder Workspace to capture their pain point, symptoms, root cause, and reach out across 7 channels.
             </p>
             <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
               <button type="button" className="button button-primary" onClick={openNewForm}>
@@ -456,7 +600,7 @@ export default function CustomersView() {
                       <button
                         type="button"
                         className="button button-outline"
-                        style={{ minHeight: "36px", color: "#8c2841" }}
+                        style={{ minHeight: "36px", color: "#9c2e48" }}
                         onClick={() => void handleDelete(activeCustomer.customer_id)}
                       >
                         <Trash2 size={14} aria-hidden="true" />
@@ -464,6 +608,80 @@ export default function CustomersView() {
                       </button>
                     </div>
                   </div>
+
+                  {/* Reach Out Across 7 Brand Channels */}
+                  <section className={styles.reachOutSection} aria-label="Reach out to customer">
+                    <div className={styles.reachOutTop}>
+                      <h3>📣 Reach Out to {activeCustomer.customer_name}</h3>
+                      <span style={{ fontSize: "0.76rem", color: "#78574c" }}>
+                        {activeChannelSetting?.enabled
+                          ? `● ${activeChannelMeta.name} ON`
+                          : `○ ${activeChannelMeta.name} OFF (Enable above for auto-outreach)`}
+                      </span>
+                    </div>
+
+                    <div className={styles.reachGrid}>
+                      {CHANNELS_META.map((ch) => {
+                        const isSelected = activeChannel === ch.id;
+                        const isOn = Boolean(integrations.find((i) => i.channel === ch.id)?.enabled);
+                        return (
+                          <button
+                            key={ch.id}
+                            type="button"
+                            className={`${styles.reachChannelBtn} ${isSelected ? styles.reachChannelBtnActive : ""}`}
+                            onClick={() => setActiveChannel(ch.id)}
+                          >
+                            <ChannelSymbol channel={ch.id} size={20} />
+                            <span>{ch.name}</span>
+                            <small style={{ color: isOn ? "#1d854f" : "#8f756b", fontWeight: 700 }}>
+                              {isOn ? "ON" : "OFF"}
+                            </small>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className={styles.reachDraftBox}>
+                      <textarea
+                        value={outreachDraft}
+                        onChange={(e) => setOutreachDraft(e.target.value)}
+                        aria-label={`Outreach draft for ${activeChannelMeta.name}`}
+                      />
+                      <div className={styles.reachActionRow}>
+                        <button
+                          type="button"
+                          className="button button-outline"
+                          style={{ minHeight: "34px" }}
+                          onClick={() => void copyOutreach()}
+                        >
+                          <Copy size={14} aria-hidden="true" />
+                          <span>Copy Message</span>
+                        </button>
+                        <a
+                          href={buildChannelLaunchUrl(activeChannel, activeCustomer.contact, outreachDraft)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="button button-primary"
+                          style={{ minHeight: "34px" }}
+                        >
+                          <ExternalLink size={14} aria-hidden="true" />
+                          <span>Open {activeChannelMeta.name}</span>
+                        </a>
+                        <button
+                          type="button"
+                          className="button button-outline"
+                          style={{ minHeight: "34px" }}
+                          onClick={() => void queueFutureAutoOutreach(activeCustomer)}
+                        >
+                          <Send size={14} aria-hidden="true" />
+                          <span>Queue Future Automation</span>
+                        </button>
+                      </div>
+                      {outreachNotice && (
+                        <p style={{ fontSize: "0.78rem", color: "#226b42", fontWeight: 600 }}>{outreachNotice}</p>
+                      )}
+                    </div>
+                  </section>
 
                   <section className={styles.block}>
                     <h3>❓ Core Pain Point</h3>
@@ -480,7 +698,7 @@ export default function CustomersView() {
                     <p>{activeCustomer.root_cause || "No root cause diagnosed yet."}</p>
                   </section>
 
-                  <section className={styles.block} style={{ background: "#f2f8f2", borderColor: "#d4e4d4" }}>
+                  <section className={styles.block} style={{ background: "#f2f8f2", borderColor: "#cde2ce" }}>
                     <h3 style={{ color: "#2d5930" }}>💡 Productized Asset Serving Customer</h3>
                     <p>{activeCustomer.solution_offer || "No asset offer assigned yet."}</p>
                   </section>

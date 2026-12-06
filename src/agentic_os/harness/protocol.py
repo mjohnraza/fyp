@@ -110,3 +110,26 @@ class CustomerProfileRecord(CustomerProfilePayload):
     user_id: str
     created_at: str
     updated_at: str
+
+
+IntegrationChannel = Literal[
+    "whatsapp",
+    "instagram",
+    "telegram",
+    "gmail",
+    "substack",
+    "reddit",
+    "linkedin",
+]
+
+
+class IntegrationTogglePayload(BaseModel):
+    enabled: bool = False
+    handle: str = ""
+    automation_mode: Literal["manual_draft", "future_auto"] = "future_auto"
+
+
+class IntegrationSettingRecord(IntegrationTogglePayload):
+    channel: IntegrationChannel
+    user_id: str
+    updated_at: str

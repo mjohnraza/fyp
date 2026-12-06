@@ -117,6 +117,10 @@ export default function VaultView() {
               <ShinyHeart size={14} />
               <span>Serve Your Customers</span>
             </Link>
+            <Link href="/integrations" className="backPill">
+              <span aria-hidden="true">🔌</span>
+              <span>Integrations</span>
+            </Link>
           </div>
         </div>
 

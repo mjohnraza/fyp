@@ -75,6 +75,16 @@ class HarnessStore:
                     updated_at TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_customer_profiles_user ON customer_profiles(user_id, updated_at DESC);
+
+                CREATE TABLE IF NOT EXISTS channel_integrations (
+                    user_id TEXT NOT NULL,
+                    channel TEXT NOT NULL,
+                    enabled INTEGER NOT NULL DEFAULT 0,
+                    handle TEXT NOT NULL DEFAULT '',
+                    automation_mode TEXT NOT NULL DEFAULT 'future_auto',
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (user_id, channel)
+                );
                 """
             )
 
@@ -343,3 +353,68 @@ class HarnessStore:
                 (customer_id, user_id),
             )
             return cur.rowcount > 0
+
+    DEFAULT_CHANNELS = (
+        "whatsapp",
+        "instagram",
+        "telegram",
+        "gmail",
+        "substack",
+        "reddit",
+        "linkedin",
+    )
+
+    def list_integrations(self, user_id: str) -> List[Dict[str, Any]]:
+        now = datetime.now(timezone.utc).isoformat()
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT * FROM channel_integrations WHERE user_id = ?",
+                (user_id,),
+            ).fetchall()
+            by_channel = {r["channel"]: dict(r) for r in rows}
+            out: List[Dict[str, Any]] = []
+            for ch in self.DEFAULT_CHANNELS:
+                if ch in by_channel:
+                    item = by_channel[ch]
+                    item["enabled"] = bool(item["enabled"])
+                    out.append(item)
+                else:
+                    out.append(
+                        {
+                            "channel": ch,
+                            "user_id": user_id,
+                            "enabled": False,
+                            "handle": "",
+                            "automation_mode": "future_auto",
+                            "updated_at": now,
+                        }
+                    )
+            return out
+
+    def upsert_integration(
+        self,
+        user_id: str,
+        channel: str,
+        enabled: bool,
+        handle: str = "",
+        automation_mode: str = "future_auto",
+    ) -> Dict[str, Any]:
+        now = datetime.now(timezone.utc).isoformat()
+        with self.connect() as db:
+            db.execute(
+                """INSERT INTO channel_integrations (user_id, channel, enabled, handle, automation_mode, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(user_id, channel) DO UPDATE SET
+                     enabled = excluded.enabled,
+                     handle = excluded.handle,
+                     automation_mode = excluded.automation_mode,
+                     updated_at = excluded.updated_at""",
+                (user_id, channel, 1 if enabled else 0, handle, automation_mode, now),
+            )
+            row = db.execute(
+                "SELECT * FROM channel_integrations WHERE user_id = ? AND channel = ?",
+                (user_id, channel),
+            ).fetchone()
+            out = dict(row)
+            out["enabled"] = bool(out["enabled"])
+            return out

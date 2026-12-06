@@ -22,6 +22,7 @@ const resourceLinks = [
   { href: "/learning/path-to-billionaire", title: "Path to Billionaire", text: "Power-law & platforms" },
   { href: "/vault", title: "🎁 Opportunity Vault", text: "Saved chats, memos & notes" },
   { href: "/customers", title: "💖 Serve Your Customers", text: "Pain points, symptoms & root causes" },
+  { href: "/integrations", title: "🔌 Integrations", text: "WhatsApp, IG, Telegram, Gmail & more" },
   { href: "/learning#recall", title: "Flashcards & timer", text: "Practice active recall" },
 ];
 
@@ -143,6 +144,10 @@ export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: bool
             <Link href="/customers" className="button button-soft nav-preview" onClick={close}>
               <ShinyHeart size={14} />
               <span>Serve Customers</span>
+            </Link>
+            <Link href="/integrations" className="button button-soft nav-preview" onClick={close}>
+              <span aria-hidden="true">🔌</span>
+              <span>Integrations</span>
             </Link>
             <Link href="/app" className="button button-primary nav-cta" aria-label="Back to workspace" onClick={close}>
               <span>Workspace</span>

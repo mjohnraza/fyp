@@ -1841,6 +1841,10 @@ export default function Workspace() {
             <span>Serve Your Customers</span>
             {customersList.length > 0 && <span className={styles.sidebarBadge}>{customersList.length}</span>}
           </Link>
+          <Link href="/integrations" className={styles.sidebarNavLink}>
+            <span aria-hidden="true">🔌</span>
+            <span>Integrations</span>
+          </Link>
           <Link href="/learning" className={styles.sidebarNavLink}>
             <span aria-hidden="true">📓</span>
             <span>Learning module</span>
@@ -1983,6 +1987,10 @@ export default function Workspace() {
               <Link href="/customers" className={styles.topBarBtn} title="Store customer profiles, pain points, symptoms & root causes">
                 <ShinyHeart size={14} />
                 <span>Serve Your Customers{customersList.length > 0 ? ` (${customersList.length})` : ""}</span>
+              </Link>
+              <Link href="/integrations" className={styles.topBarBtn} title="Toggle WhatsApp, Instagram, Telegram, Gmail, Substack, Reddit & LinkedIn">
+                <span aria-hidden="true">🔌</span>
+                <span>Integrations</span>
               </Link>
               <button
                 type="button"

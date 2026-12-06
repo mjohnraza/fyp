@@ -55,7 +55,12 @@ button { cursor: pointer; }
   overflow: clip;
 }
 .nav-cta { white-space: nowrap; }
-.button-primary { background: #111; color: white; }
+.button-primary {
+  background: linear-gradient(135deg, #c2553c, #923548);
+  border-color: #a44146;
+  color: #ffffff;
+  box-shadow: 0 6px 16px #92354824;
+}
 .button-outline { background: #fffdfc; border-color: #e4dcd9; color: var(--text); }
 .button-accent { background: var(--accent); color: #251d1b; }
 .button:disabled { opacity: .58; cursor: default; }
@@ -295,7 +300,7 @@ h1, .section h2, .decision h2 { line-height: 1.02; letter-spacing: -.06em; }
 }
 
 .decision, #faq { scroll-margin-top: 86px; }
-.closing, .footer { background: #151313; color: #fff9f7; }
+.closing, .footer { background: linear-gradient(180deg, #2d1f1d 0%, #221716 100%); color: #fff6f1; }
 .closing-inner { padding-block: 79px 68px; text-align: center; }
 .closing h2 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1.04; letter-spacing: -.06em; font-weight: 580; text-wrap: balance; }
 .closing p { margin: 15px 0 21px; color: #d5c8c3; }
