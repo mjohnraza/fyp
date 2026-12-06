@@ -47,6 +47,7 @@ import {
   HUMANIZED_AUTHORITY_MCQS,
   humanCategoryLabel,
   loadWorkspaceAuthorityPrefill,
+  normalizeCustomAnswers,
   onboardingKeyForUser,
 } from "../authority/authority-store";
 import { fetchAllCustomers, syncCustomerToServer, type CustomerProfile } from "../customers/customers-store";
@@ -504,6 +505,29 @@ export default function Workspace() {
     void authorityPersistRef.current(draft.answers, draft.custom);
   }
 
+  // The intake questionnaire and the Authority page read the same saved record,
+  // so opening it fills the draft from what is already stored.
+  function openAuthorityGate(record: AuthorityProfileRecord | null) {
+    const answers = { ...(record?.mcq_answers ?? {}) };
+    const custom = normalizeCustomAnswers(record?.custom_answers);
+    // Drop any queued save from a previous visit so it cannot overwrite the record we just loaded.
+    if (authoritySaveTimer.current) clearTimeout(authoritySaveTimer.current);
+    authoritySaveTimer.current = null;
+    authorityDraftRef.current = { answers, custom };
+    setAuthorityStepIdx(0);
+    setAuthorityAnswers(answers);
+    setAuthorityCustom(custom);
+    setAuthoritySaveState("idle");
+    setAuthorityGateOpen(true);
+  }
+
+  // Pull the newest record first so edits made on the Authority page show up here.
+  async function openAuthorityGateLatest(fallback: AuthorityProfileRecord | null) {
+    const uid = user?.user_id;
+    const latest = uid ? await fetchLatestAuthority(uid) : null;
+    openAuthorityGate(latest ?? fallback);
+  }
+
   const activeSession = sessions.find((s) => s.id === activeSessionId);
   const turns = activeSession?.turns ?? [];
   const activeTurn = turns.find((t) => t.id === selectedTurnId) ?? turns[turns.length - 1];
@@ -728,10 +752,7 @@ export default function Workspace() {
         });
         const doneFlag = window.localStorage.getItem(onboardingKeyForUser(uid));
         if (doneFlag !== "1") {
-          setAuthorityStepIdx(0);
-          setAuthorityAnswers(DEFAULT_MCQ_ANSWERS);
-          setAuthorityCustom(DEFAULT_CUSTOM_ANSWERS);
-          setAuthorityGateOpen(true);
+          openAuthorityGate(null);
         }
       }
     });
@@ -787,10 +808,7 @@ export default function Workspace() {
       openSession(current, register);
       if (register) {
         setUserAuthority(null);
-        setAuthorityStepIdx(0);
-        setAuthorityAnswers({});
-        setAuthorityCustom(DEFAULT_CUSTOM_ANSWERS);
-        setAuthorityGateOpen(true);
+        openAuthorityGate(null);
       }
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : "Sign-in failed.");
@@ -2319,6 +2337,17 @@ export default function Workspace() {
                         <span>{userAuthority.skills_text}</span>
                       </div>
                     </button>
+                    <button
+                      type="button"
+                      className={styles.starterChip}
+                      onClick={() => void openAuthorityGateLatest(userAuthority)}
+                    >
+                      <SquarePen size={15} aria-hidden="true" />
+                      <div>
+                        <strong>Edit setup answers</strong>
+                        <span>Reopen the questionnaire, filled in from your Authority page</span>
+                      </div>
+                    </button>
                     <Link href="/authority" className={styles.starterChip}>
                       <Sparkles size={15} aria-hidden="true" />
                       <div>
@@ -2332,12 +2361,7 @@ export default function Workspace() {
                     <button
                       type="button"
                       className={styles.starterChip}
-                      onClick={() => {
-                        setAuthorityStepIdx(0);
-                        setAuthorityAnswers({});
-                        setAuthorityCustom(DEFAULT_CUSTOM_ANSWERS);
-                        setAuthorityGateOpen(true);
-                      }}
+                      onClick={() => void openAuthorityGateLatest(userAuthority)}
                     >
                       <span aria-hidden="true">👑</span>
                       <div>
