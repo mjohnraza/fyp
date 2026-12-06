@@ -7,6 +7,7 @@ import { CHANNELS_META, ChannelSymbol, type ChannelId } from "../../components/c
 import { SiteFooter, SiteHeader } from "../../components/site-shell";
 import { ShinyHeart } from "../../components/theme-toggle";
 import {
+  defaultIntegrations,
   fetchAllIntegrations,
   loadLocalIntegrations,
   updateIntegrationSetting,
@@ -15,10 +16,11 @@ import {
 import styles from "./integrations.module.css";
 
 export default function IntegrationsView() {
-  const [settings, setSettings] = useState<IntegrationSetting[]>(() => loadLocalIntegrations());
+  const [settings, setSettings] = useState<IntegrationSetting[]>(() => defaultIntegrations());
   const [savedChannel, setSavedChannel] = useState<ChannelId>();
 
   useEffect(() => {
+    setSettings(loadLocalIntegrations());
     void fetchAllIntegrations().then((items) => setSettings(items));
   }, []);
 

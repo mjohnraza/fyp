@@ -24,6 +24,7 @@ import {
   type CustomerProfile,
 } from "../customers/customers-store";
 import {
+  defaultIntegrations,
   fetchAllIntegrations,
   loadLocalIntegrations,
   updateIntegrationSetting,
@@ -74,8 +75,8 @@ function createEmptyExperiment(): SalesExperimentRecord {
 export default function SalesLabView() {
   const router = useRouter();
   const [customers, setCustomers] = useState<CustomerProfile[]>([]);
-  const [integrations, setIntegrations] = useState<IntegrationSetting[]>(() => loadLocalIntegrations());
-  const [experiments, setExperiments] = useState<SalesExperimentRecord[]>(() => loadLocalSalesExperiments());
+  const [integrations, setIntegrations] = useState<IntegrationSetting[]>(() => defaultIntegrations());
+  const [experiments, setExperiments] = useState<SalesExperimentRecord[]>([]);
 
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
   const [painPoint, setPainPoint] = useState("");
@@ -92,6 +93,8 @@ export default function SalesLabView() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    setIntegrations(loadLocalIntegrations());
+    setExperiments(loadLocalSalesExperiments());
     void (async () => {
       const [custs, ints, exps] = await Promise.all([
         fetchAllCustomers(),

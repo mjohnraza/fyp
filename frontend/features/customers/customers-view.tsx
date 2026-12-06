@@ -18,6 +18,7 @@ import { CHANNELS_META, ChannelSymbol, type ChannelId } from "../../components/c
 import { SiteFooter, SiteHeader } from "../../components/site-shell";
 import { ShinyHeart } from "../../components/theme-toggle";
 import {
+  defaultIntegrations,
   fetchAllIntegrations,
   loadLocalIntegrations,
   updateIntegrationSetting,
@@ -114,17 +115,17 @@ export default function CustomersView() {
   const [copiedId, setCopiedId] = useState<string>();
   const [saving, setSaving] = useState(false);
 
-  // Integrations + Sales Page Lab + Reach Out state
-  const [integrations, setIntegrations] = useState<IntegrationSetting[]>(() => loadLocalIntegrations());
-  const [salesExperiments, setSalesExperiments] = useState<SalesExperimentRecord[]>(() =>
-    loadLocalSalesExperiments()
-  );
+  // Integrations + Sales Page Lab + Reach Out state (SSR-safe initializers)
+  const [integrations, setIntegrations] = useState<IntegrationSetting[]>(() => defaultIntegrations());
+  const [salesExperiments, setSalesExperiments] = useState<SalesExperimentRecord[]>([]);
   const [linkedExperimentId, setLinkedExperimentId] = useState<string>("");
   const [activeChannel, setActiveChannel] = useState<ChannelId>("whatsapp");
   const [outreachDraft, setOutreachDraft] = useState("");
   const [outreachNotice, setOutreachNotice] = useState("");
 
   useEffect(() => {
+    setIntegrations(loadLocalIntegrations());
+    setSalesExperiments(loadLocalSalesExperiments());
     void (async () => {
       const params = new URLSearchParams(window.location.search);
       const qCustomerId = params.get("customerId");
