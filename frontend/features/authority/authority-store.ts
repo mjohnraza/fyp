@@ -55,7 +55,7 @@ export function normalizeCustomAnswers(
 
 export interface AuthorityMcqQuestion {
   id: string;
-  pillar: "Background" | "Skills & Pairing" | "Who & Proof" | "Reach" | "Time & Budget";
+  pillar: "Background" | "Skills & Pairing" | "Who & Proof" | "Reach" | "Time & Budget" | "Budget & Timeline";
   question: string;
   customLabel: string;
   customPlaceholder: string;
@@ -226,7 +226,7 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
   },
   {
     id: "q6_budget",
-    pillar: "Time & Budget",
+    pillar: "Budget & Timeline",
     question: "What starting budget and timeline work best for you?",
     customLabel: "Type exact budget (USD) and months (optional)",
     customPlaceholder: "Budget USD (e.g. 50)",
