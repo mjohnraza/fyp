@@ -272,6 +272,45 @@
 .mcqOptionActive {
   border-color: #a93f32;
   background: #fdece3;
+  box-shadow: inset 3px 0 0 #a93f32;
+}
+
+.mcqOptionTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mcqOptionMark {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1.5px solid #d9c0b4;
+  background: #fff;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.mcqOptionMarkActive {
+  background: #a93f32;
+  border-color: #a93f32;
+}
+
+.mcqClearBtn {
+  justify-self: start;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: #8b3626;
+  font-size: 0.75rem;
+  font-weight: 650;
+  cursor: pointer;
+  text-decoration: underline;
 }
 
 .mcqOptionBtn strong {
@@ -536,6 +575,22 @@
   background: #171312;
   border-color: #382b27;
   color: #f3eae6;
+}
+
+:global(html[data-theme="dark"]) .mcqOptionMark {
+  background: #171312;
+  border-color: #5c4338;
+}
+
+:global(html[data-theme="dark"]) .mcqOptionMarkActive {
+  background: #c2564a;
+  border-color: #c2564a;
+}
+
+:global(html[data-theme="dark"]) .mcqOptionActive {
+  background: #35211b;
+  border-color: #c2564a;
+  box-shadow: inset 3px 0 0 #c2564a;
 }
 
 :global(html[data-theme="dark"]) .header p,

@@ -3,13 +3,14 @@
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  Check,
   CheckCircle2,
   ChevronRight,
   GitMerge,
   Layers,
   Sparkles,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SiteFooter, SiteHeader } from "../../components/site-shell";
 import {
   type AuthorityCustomInputs,
@@ -47,6 +48,23 @@ export default function AuthorityView() {
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState("");
 
+  // Clicking an option saves the profile right away, so keep the newest
+  // answers in refs for the debounced save and ignore stale responses.
+  const draftRef = useRef({ answers: mcqAnswers, custom: customAnswers });
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveSeq = useRef(0);
+
+  useEffect(() => {
+    draftRef.current = { answers: mcqAnswers, custom: customAnswers };
+  }, [mcqAnswers, customAnswers]);
+
+  useEffect(
+    () => () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+    },
+    []
+  );
+
   useEffect(() => {
     void (async () => {
       let currentUserId = "";
@@ -79,34 +97,70 @@ export default function AuthorityView() {
     })();
   }, []);
 
-  async function handleGenerate(overrideAnswers?: Record<string, string>) {
+  async function persistAnswers(
+    answers: Record<string, string>,
+    custom: AuthorityCustomInputs,
+    silentUpdate: boolean
+  ) {
+    const seq = ++saveSeq.current;
     setGenerating(true);
-    setNotice("");
+    if (!silentUpdate) setNotice("");
     try {
       const result = await generateAndSaveAuthority(
         {
           authority_id: authority?.authority_id,
           founder_name: founderName.trim() || accountName || "Founder",
-          mcq_answers: overrideAnswers ?? mcqAnswers,
-          custom_answers: customAnswers,
+          mcq_answers: answers,
+          custom_answers: custom,
         },
         userId || undefined
       );
+      if (seq !== saveSeq.current) return;
       setAuthority(result);
       if (typeof window !== "undefined") {
         window.localStorage.setItem(onboardingKeyForUser(userId || undefined), "1");
       }
-      setNotice("Your authority profile, breakdown, and skill intersections are updated.");
+      setNotice(
+        silentUpdate
+          ? "Answer saved — your Authority profile is updated."
+          : "Your authority profile, breakdown, and skill intersections are updated."
+      );
     } catch {
-      setNotice("Please sign in to save your authority profile, then generate again.");
+      if (seq !== saveSeq.current) return;
+      setNotice("Please sign in to save your authority profile, then pick an option again.");
     } finally {
-      setGenerating(false);
+      if (seq === saveSeq.current) setGenerating(false);
     }
   }
 
-  function handleQuickRolePick(roleKey: string) {
-    const next = { ...mcqAnswers, q1_focus: roleKey };
+  function handleGenerate() {
+    void persistAnswers(mcqAnswers, customAnswers, false);
+  }
+
+  // Debounced auto-save so quick successive clicks produce one profile update.
+  function queueAuthorityUpdate(nextAnswers: Record<string, string>) {
+    draftRef.current = { answers: nextAnswers, custom: draftRef.current.custom };
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      void persistAnswers(nextAnswers, draftRef.current.custom, true);
+    }, 400);
+  }
+
+  function handleOptionPick(questionId: string, value: string) {
+    const next = { ...draftRef.current.answers };
+    if (next[questionId] === value) {
+      delete next[questionId];
+    } else {
+      next[questionId] = value;
+    }
     setMcqAnswers(next);
+    queueAuthorityUpdate(next);
+  }
+
+  function handleQuickRolePick(roleKey: string) {
+    const next = { ...draftRef.current.answers, q1_focus: roleKey };
+    setMcqAnswers(next);
+    queueAuthorityUpdate(next);
   }
 
   function handleApplyToWorkspace() {
@@ -161,9 +215,23 @@ export default function AuthorityView() {
           <div className={styles.card}>
             <div className={styles.cardHeader}>
               <h2>Tell us about yourself (Written + Quick Picks)</h2>
+              <button
+                type="button"
+                className={styles.primaryBtn}
+                onClick={handleGenerate}
+                disabled={generating}
+                style={{ minHeight: 36 }}
+              >
+                <span aria-hidden="true">👑</span>
+                <span>{generating ? "Updating..." : "Update Authority"}</span>
+              </button>
             </div>
 
             <div className={styles.cardBody}>
+              <p style={{ margin: 0, fontSize: "0.78rem", color: "var(--muted)" }}>
+                Pick an option and your Authority profile updates automatically. Tap the same option again to clear it.
+              </p>
+
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div className={styles.field}>
                   <label htmlFor="auth-founder-name">Your name</label>
@@ -251,11 +319,13 @@ export default function AuthorityView() {
                       </span>
                       <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                         <span className={styles.mcqAnswerBadge}>
-                          {customText
-                            ? customText.slice(0, 24)
-                            : chosenOption
-                              ? chosenOption.label
-                              : "Write or pick"}
+                          {generating
+                            ? "Saving..."
+                            : customText
+                              ? customText.slice(0, 24)
+                              : chosenOption
+                                ? chosenOption.label
+                                : "Write or pick"}
                         </span>
                         <span className={`${styles.toggleArrowBadge} ${isOpen ? styles.toggleArrowBadgeOpen : ""}`}>
                           <ChevronRight size={14} aria-hidden="true" />
@@ -353,17 +423,31 @@ export default function AuthorityView() {
                               key={opt.value}
                               type="button"
                               className={`${styles.mcqOptionBtn} ${selected ? styles.mcqOptionActive : ""}`}
-                              onClick={() => {
-                                setMcqAnswers((prev) => ({ ...prev, [q.id]: opt.value }));
-                                const nextQ = HUMANIZED_AUTHORITY_MCQS[index + 1];
-                                if (nextQ) setOpenMcq(nextQ.id);
-                              }}
+                              aria-pressed={selected}
+                              onClick={() => handleOptionPick(q.id, opt.value)}
                             >
-                              <strong>{opt.label}</strong>
+                              <span className={styles.mcqOptionTop}>
+                                <strong>{opt.label}</strong>
+                                <span
+                                  className={`${styles.mcqOptionMark} ${selected ? styles.mcqOptionMarkActive : ""}`}
+                                  aria-hidden="true"
+                                >
+                                  {selected ? <Check size={12} strokeWidth={3} /> : null}
+                                </span>
+                              </span>
                               <small>{opt.hint}</small>
                             </button>
                           );
                         })}
+                        {chosenValue && (
+                          <button
+                            type="button"
+                            className={styles.mcqClearBtn}
+                            onClick={() => handleOptionPick(q.id, chosenValue)}
+                          >
+                            Clear this choice
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
