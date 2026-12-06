@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ChevronDown, ChevronRight, Compass, Menu, X } from "lucide-react";
-import { ShinyHeart, ThemeToggleButton } from "./theme-toggle";
 
 const productLinks = [
   { href: "#evidence", title: "Product preview", text: "Explore a buyer signal" },
@@ -16,26 +15,30 @@ const productLinks = [
   { href: "#run-guide", title: "First analysis", text: "Prepare the inputs for a run" },
 ];
 
-const resourceLinks = [
-  { href: "/learning/tracing-business-problems", title: "Tracing Business Problems", text: "Map friction to human needs" },
-  { href: "/learning/path-to-millionaire", title: "Path to Millionaire", text: "$1M compounding assets" },
-  { href: "/learning/path-to-billionaire", title: "Path to Billionaire", text: "Power-law & platforms" },
-  { href: "/vault", title: "🎁 Opportunity Vault", text: "Saved chats, memos & notes" },
-  { href: "/customers", title: "💖 Serve Your Customers", text: "Pain points, symptoms & root causes" },
-  { href: "/integrations", title: "🔌 Integrations", text: "WhatsApp, IG, Telegram, Gmail & more" },
-  { href: "/authority", title: "👑 Authority", text: "Intake breakdown & skill intersections" },
-  { href: "/sales-lab", title: "🎯 Sales Page Lab", text: "Sales messages & outreach copy" },
-  { href: "/learning#recall", title: "Flashcards & timer", text: "Practice active recall" },
-];
-
-const navGroups = [
-  { label: "Product", links: productLinks },
-  { label: "Resources", links: resourceLinks },
+const resourceTopics = [
+  { label: "Learning", summary: "Lessons and study tools", links: [
+    { href: "/learning/tracing-business-problems", title: "Tracing Business Problems", text: "Map friction to human needs" },
+    { href: "/learning/path-to-millionaire", title: "Path to Millionaire", text: "$1M compounding assets" },
+    { href: "/learning/path-to-billionaire", title: "Path to Billionaire", text: "Power-law & platforms" },
+    { href: "/learning#recall", title: "Flashcards & timer", text: "Practice active recall" },
+  ] },
+  { label: "Workspace tools", summary: "Tools for running your workflow", links: [
+    { href: "/vault", title: "Opportunity Vault", text: "Saved chats, memos & notes" },
+    { href: "/customers", title: "Serve Your Customers", text: "Pain points, symptoms & root causes" },
+    { href: "/integrations", title: "Integrations", text: "WhatsApp, IG, Telegram, Gmail & more" },
+    { href: "/authority", title: "Authority", text: "Intake breakdown & skill intersections" },
+    { href: "/sales-lab", title: "Sales Page Lab", text: "Sales messages & outreach copy" },
+  ] },
 ];
 
 const productTopics = [
   { label: "Opportunity discovery", summary: "Find buyer problems", links: [productLinks[0], productLinks[2], productLinks[4], productLinks[1]] },
   { label: "Founder workspace", summary: "Run an analysis", links: [productLinks[3], productLinks[5], { title: "Open workspace", text: "Enter skills and constraints", href: "/app" }] },
+];
+
+const navGroups = [
+  { label: "Product", links: productLinks, topics: productTopics },
+  { label: "Resources", links: resourceTopics.flatMap(({ links }) => links), topics: resourceTopics },
 ];
 
 export function Brand() {
@@ -53,7 +56,7 @@ export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: bool
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [menu, setMenu] = useState(false);
   const [group, setGroup] = useState<number>();
-  const [topic, setTopic] = useState(0);
+  const [topics, setTopics] = useState([0, 0]);
   const [compact, setCompact] = useState(false);
 
   useEffect(() => {
@@ -65,6 +68,10 @@ export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: bool
       clearTimeout(closeTimer.current);
     };
   }, []);
+
+  function selectTopic(groupIndex: number, position: number) {
+    setTopics((current) => current.map((topic, index) => index === groupIndex ? position : topic));
+  }
 
   function close() {
     clearTimeout(closeTimer.current);
@@ -88,7 +95,7 @@ export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: bool
       <Brand />
       <button ref={menuButton} className="menu-btn" type="button" aria-label={menu ? "Close menu" : "Open menu"} aria-expanded={menu} aria-controls="site-links" onClick={() => { setGroup(undefined); setMenu(!menu); }}>{menu ? <X size={21} /> : <Menu size={21} />}</button>
       <div id="site-links" className={`nav-links ${menu ? "is-open" : ""}`}>
-        {navGroups.map(({ label, links }, index) => <div className="nav-group" key={label} onPointerEnter={(event) => {
+        {navGroups.map(({ label, topics: groupTopics }, index) => <div className="nav-group" key={label} onPointerEnter={(event) => {
           if (event.pointerType !== "mouse" || !window.matchMedia("(min-width: 801px) and (hover: hover)").matches) return;
           clearTimeout(closeTimer.current);
           setGroup(index);
@@ -107,15 +114,15 @@ export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: bool
           </button>
           <div id={`nav-panel-${index}`} hidden={group !== index}>
             {group === index && <motion.div className={`nav-panel ${index === 0 ? "nav-panel-product" : "nav-panel-resources"}`} initial={reduce ? false : { opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduce ? 0 : 0.2, ease: "easeOut" }}>
-              {index === 0 && <div className="nav-topic-list" role="group" aria-label="Product areas">
-                {productTopics.map(({label: topicLabel, summary}, position) => <button className="nav-topic" type="button" key={topicLabel} aria-pressed={topic === position} onPointerEnter={(event) => {
-                  if (event.pointerType === "mouse") setTopic(position);
-                }} onClick={() => setTopic(position)}>
+              <div className="nav-topic-list" role="group" aria-label={label}>
+                {groupTopics.map(({ label: topicLabel, summary }, position) => <button className="nav-topic" type="button" key={topicLabel} aria-pressed={topics[index] === position} onPointerEnter={(event) => {
+                  if (event.pointerType === "mouse") selectTopic(index, position);
+                }} onClick={() => selectTopic(index, position)}>
                   <span><strong>{topicLabel}</strong><small>{summary}</small></span><ChevronRight size={14} aria-hidden="true" />
                 </button>)}
-              </div>}
+              </div>
               <div className="nav-panel-content">
-                {(index === 0 ? productTopics[topic].links : links).map(({ href, title, text }) => <a className="nav-panel-link" href={sectionHref(href, isLanding)} key={href} onClick={close}>
+                {groupTopics[topics[index]].links.map(({ href, title, text }) => <a className="nav-panel-link" href={sectionHref(href, isLanding)} aria-current={pathname === href ? "page" : undefined} key={href} onClick={close}>
                   <strong>{title}</strong><small>{text}</small>
                 </a>)}
               </div>
@@ -125,63 +132,10 @@ export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: bool
         <a className="nav-section-link" href={sectionHref("#workflow", isLanding)} onClick={close}>How it works</a>
       </div>
       <div className="nav-actions">
-        <ThemeToggleButton className="button button-soft nav-preview" />
-        {!isLanding ? (
-          <>
-            <Link
-              href="/vault"
-              className={`button button-soft nav-preview ${pathname.startsWith("/vault") ? "nav-active" : ""}`}
-              aria-current={pathname.startsWith("/vault") ? "page" : undefined}
-              onClick={close}
-            >
-              🎁 Vault
-            </Link>
-            <Link
-              href="/customers"
-              className={`button button-soft nav-preview ${pathname.startsWith("/customers") ? "nav-active" : ""}`}
-              aria-current={pathname.startsWith("/customers") ? "page" : undefined}
-              onClick={close}
-            >
-              <ShinyHeart size={14} />
-              <span>Serve Customers</span>
-            </Link>
-            <Link
-              href="/integrations"
-              className={`button button-soft nav-preview ${pathname.startsWith("/integrations") ? "nav-active" : ""}`}
-              aria-current={pathname.startsWith("/integrations") ? "page" : undefined}
-              onClick={close}
-            >
-              <span aria-hidden="true">🔌</span>
-              <span>Integrations</span>
-            </Link>
-            <Link
-              href="/authority"
-              className={`button button-soft nav-preview ${pathname.startsWith("/authority") ? "nav-active" : ""}`}
-              aria-current={pathname.startsWith("/authority") ? "page" : undefined}
-              onClick={close}
-            >
-              <span aria-hidden="true">👑</span>
-              <span>Authority</span>
-            </Link>
-            <Link
-              href="/sales-lab"
-              className={`button button-soft nav-preview ${pathname.startsWith("/sales-lab") ? "nav-active" : ""}`}
-              aria-current={pathname.startsWith("/sales-lab") ? "page" : undefined}
-              onClick={close}
-            >
-              <span aria-hidden="true">🎯</span>
-              <span>Sales Page Lab</span>
-            </Link>
-            <Link href="/app" className="button button-primary nav-cta" aria-label="Back to workspace" onClick={close}>
-              <span>Workspace</span>
-            </Link>
-          </>
-        ) : (
-          <>
-            <a href={sectionHref("#evidence", isLanding)} className="button button-soft nav-preview" onClick={close}>View example</a>
-            <Link href="/app" className="button button-primary nav-cta" aria-label="Open workspace"><span><span className="nav-cta-verb">Open </span>workspace</span></Link>
-          </>
-        )}
+        {isLanding && <a href="#evidence" className="button button-soft nav-preview" onClick={close}>View example</a>}
+        <Link href="/app" className="button button-primary nav-cta" onClick={close}>
+          <span>{isLanding ? <><span className="nav-cta-verb">Open </span>workspace</> : "Workspace"}</span>
+        </Link>
       </div>
     </nav>
   </header>;

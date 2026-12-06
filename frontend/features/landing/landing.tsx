@@ -173,7 +173,10 @@ export default function Landing() {
       <RunGuide />
 
       <section className="section shell faq" id="faq" aria-labelledby="faq-title">
-        <div data-reveal><CircleHelp size={27} className="faq-icon" /><h2 id="faq-title">Before you start</h2></div>
+        <div className="faq-heading" data-reveal>
+          <CircleHelp size={27} className="faq-icon" aria-hidden="true" />
+          <h2 id="faq-title">Before you start</h2>
+        </div>
         <div data-reveal-group>{questions.map(([question, answer]) => <details key={question} data-reveal-item>
           <summary>{question}<ChevronDown size={19} /></summary><p>{answer}</p>
         </details>)}</div>

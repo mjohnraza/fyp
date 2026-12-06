@@ -14,11 +14,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en">
       <body>
-        <Script id="agentic-theme-init" strategy="beforeInteractive">
-          {`(function(){try{var t=localStorage.getItem('agentic_os_theme');if(t==='dark'||t==='light'){document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;}}catch(e){}})();`}
-        </Script>
         {children}
         <Script src="https://js.puter.com/v2/" strategy="afterInteractive" />
       </body>

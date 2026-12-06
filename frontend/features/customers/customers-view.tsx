@@ -12,11 +12,13 @@ import {
   Search,
   Send,
   Trash2,
+  Archive,
+  HeartHandshake,
+  Target,
 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { CHANNELS_META, ChannelSymbol, type ChannelId } from "../../components/channel-icons";
-import { SiteFooter, SiteHeader } from "../../components/site-shell";
-import { ShinyHeart } from "../../components/theme-toggle";
+import { WorkspacePage } from "../../components/workspace-page";
 import {
   defaultIntegrations,
   fetchAllIntegrations,
@@ -66,7 +68,7 @@ function buildOutreachMessage(c: CustomerProfile, channelName: string): string {
   const firstName = c.customer_name.split(/\s+/)[0] || c.customer_name;
   const solution = c.solution_offer || "a done-for-you reliable system built around your team's workflow";
   return (
-    `Hi ${firstName}! 👋 Saw what ${c.company || "your team"} is running into with ${c.pain_point.slice(0, 140)}.\n\n` +
+    `Hi ${firstName}! Saw what ${c.company || "your team"} is running into with ${c.pain_point.slice(0, 140)}.\n\n` +
     `Most buyers I speak with notice the exact same symptoms (${(c.symptoms || "manual follow-ups & wasted hours").slice(0, 110)}) because the real root cause underneath is ${(c.root_cause || "fragile manual handoffs").slice(0, 110)}.\n\n` +
     `Happy to share a short teardown or set up ${solution} — would a quick 10-min walkthrough on ${channelName} help?`
   );
@@ -138,6 +140,7 @@ export default function CustomersView() {
   const [linkedExperimentId, setLinkedExperimentId] = useState<string>("");
   const [activeChannel, setActiveChannel] = useState<ChannelId>("whatsapp");
   const [channelMenuOpen, setChannelMenuOpen] = useState(false);
+  const [outreachOpen, setOutreachOpen] = useState(false);
   const [outreachDraft, setOutreachDraft] = useState("");
   const [outreachNotice, setOutreachNotice] = useState("");
 
@@ -168,11 +171,12 @@ export default function CustomersView() {
         const expMatch = exps.find((e) => e.experiment_id === qExpId);
         if (expMatch) {
           setLinkedExperimentId(expMatch.experiment_id);
+          setOutreachOpen(true);
           setActiveChannel(expMatch.target_channel);
           setOutreachDraft(
             `${expMatch.full_sales_script}${expMatch.call_to_action ? `\n\n${expMatch.call_to_action}` : ""}`
           );
-          setOutreachNotice(`🎯 Loaded Sales Page Lab script (${expMatch.custom_emojis}) into Outreach draft.`);
+          setOutreachNotice("Loaded Sales Page Lab script into Outreach draft.");
         }
       }
     })();
@@ -373,7 +377,7 @@ export default function CustomersView() {
     const updatedNotes = c.notes ? `${noteLine}\n${c.notes}` : noteLine;
     const saved = await syncCustomerToServer({ ...c, notes: updatedNotes });
     setCustomers((prev) => prev.map((item) => (item.customer_id === saved.customer_id ? saved : item)));
-    setOutreachNotice(`🤖 Saved ${chMeta.name} outreach queue note — ready when future automation runs.`);
+    setOutreachNotice(`Saved ${chMeta.name} outreach queue note — ready when future automation runs.`);
   }
 
   const servingCount = customers.filter((c) => c.status === "Serving Asset" || c.status === "Retained").length;
@@ -381,46 +385,82 @@ export default function CustomersView() {
   const activeChannelMeta = CHANNELS_META.find((m) => m.id === activeChannel) ?? CHANNELS_META[0];
 
   return (
-    <div className={styles.page}>
-      <a href="#main" className="skip-link">
-        Skip to Serve Your Customers
-      </a>
-      <SiteHeader isLanding={false} />
+    <WorkspacePage
+      title="Customers"
+      sections={[{ id: "customer-records", label: "Customer records" }, { id: "customer-funnel-title", label: "Interest pipeline" }]}
+      description="Review customer records, diagnose problems, and manage outreach."
+      stats={[
+        { label: "Customers", value: customers.length },
+        { label: "Serving assets", value: servingCount },
+      ]}
+      action={
+        <button type="button" className="button button-primary" onClick={openNewForm}>
+          <Plus size={16} aria-hidden="true" />
+          Add customer
+        </button>
+      }
+    >
 
-      <main id="main" className={styles.shell}>
-        <header className={styles.header}>
-          <div>
-            <span className={styles.kicker}>
-              <ShinyHeart size={16} /> Serve Your Customers
-            </span>
-            <h1>Customer Pain, Symptoms &amp; Outreach CRM</h1>
-            <p>
-              Store customer profiles with their real pain point, observable symptoms, root cause, and reach out across
-              WhatsApp, Instagram, Telegram, Gmail, Substack, Reddit, and LinkedIn.
-            </p>
+      <section id="customer-records" aria-labelledby="customer-records-title">
+        <h2 id="customer-records-title" className={styles.sectionTitle}>Customer records</h2>
+        <div className={styles.controls}>
+          <div className={styles.searchWrap}>
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="search"
+              className={styles.searchInput}
+              placeholder="Search customers, pain points, symptoms, or root causes..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search customers"
+            />
           </div>
-          <div className={styles.stats}>
-            <div className={styles.statPill}>
-              <small>Customers stored</small>
-              <strong>{customers.length}</strong>
-            </div>
-            <div className={styles.statPill}>
-              <small>Serving assets</small>
-              <strong>{servingCount}</strong>
-            </div>
-            <button type="button" className="button button-primary" onClick={openNewForm}>
-              <Plus size={16} aria-hidden="true" />
-              <span>Add Customer Profile</span>
+          <div className={styles.filterRow} role="group" aria-label="Customer workspace views">
+            <button
+              type="button"
+              className={viewTab === "customers" ? styles.filterBtnActive : styles.filterBtn}
+              aria-pressed={viewTab === "customers"}
+              onClick={() => {
+                setViewTab("customers");
+                setEditingId(null);
+              }}
+            >
+              Customers ({customers.length})
             </button>
+            <button
+              type="button"
+              className={viewTab === "diagnose" ? styles.filterBtnActive : styles.filterBtn}
+              aria-pressed={viewTab === "diagnose"}
+              onClick={() => {
+                setViewTab("diagnose");
+                setEditingId(null);
+              }}
+            >
+              Diagnose
+            </button>
+            <button
+              type="button"
+              className={viewTab === "serving" ? styles.filterBtnActive : styles.filterBtn}
+              aria-pressed={viewTab === "serving"}
+              onClick={() => {
+                setViewTab("serving");
+                setEditingId(null);
+              }}
+            >
+              Serving assets ({servingCount})
+            </button>
+            <Link href="/vault" className="button button-outline" style={{ minHeight: "36px" }}>
+              <Archive size={16} aria-hidden="true" />
+              <span>Vault</span>
+            </Link>
           </div>
-        </header>
+        </div>
 
-        {/* Quick ON/OFF Channel Toggles Strip */}
-        <section className={styles.integrationsStrip} aria-label="Outreach integrations quick toggles">
-          <div className={styles.integrationsStripLabel}>
+        <details className={styles.integrationsStrip} aria-label="Outreach integrations quick toggles">
+          <summary className={styles.integrationsStripLabel}>
             <PlugZap size={15} aria-hidden="true" />
-            <span>Outreach Channels (Toggle ON/OFF):</span>
-          </div>
+            <span>Outreach channels</span>
+          </summary>
           <div className={styles.channelSwitchRow}>
             {CHANNELS_META.map((ch) => {
               const isOn = Boolean(integrations.find((i) => i.channel === ch.id)?.enabled);
@@ -442,61 +482,11 @@ export default function CustomersView() {
                 </button>
               );
             })}
-            <Link href="/integrations" className="backPill" style={{ minHeight: "30px", fontSize: "0.76rem" }}>
-              Configure →
+            <Link href="/integrations" className="button button-outline">
+              Manage integrations
             </Link>
           </div>
-        </section>
-
-        <div className={styles.controls}>
-          <div className={styles.searchWrap}>
-            <Search size={16} aria-hidden="true" />
-            <input
-              type="search"
-              className={styles.searchInput}
-              placeholder="Search customers, pain points, symptoms, or root causes..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              aria-label="Search customers"
-            />
-          </div>
-          <div className={styles.filterRow} role="group" aria-label="Customer workspace views">
-            <button
-              type="button"
-              className={viewTab === "customers" ? styles.filterBtnActive : styles.filterBtn}
-              onClick={() => {
-                setViewTab("customers");
-                setEditingId(null);
-              }}
-            >
-              💖 Customers ({customers.length})
-            </button>
-            <button
-              type="button"
-              className={viewTab === "diagnose" ? styles.filterBtnActive : styles.filterBtn}
-              onClick={() => {
-                setViewTab("diagnose");
-                setEditingId(null);
-              }}
-            >
-              🔍 Diagnose (Dual Buyer Chain)
-            </button>
-            <button
-              type="button"
-              className={viewTab === "serving" ? styles.filterBtnActive : styles.filterBtn}
-              onClick={() => {
-                setViewTab("serving");
-                setEditingId(null);
-              }}
-            >
-              🚀 Serving Asset ({servingCount})
-            </button>
-            <Link href="/vault" className="button button-outline" style={{ minHeight: "36px" }}>
-              <span aria-hidden="true">🎁</span>
-              <span>Vault</span>
-            </Link>
-          </div>
-        </div>
+        </details>
 
         {editingId && (
           <form className={`${styles.detailCol} ${styles.formShell}`} onSubmit={handleSaveForm}>
@@ -571,7 +561,7 @@ export default function CustomersView() {
                 </select>
               </label>
               <label className={`${styles.field} ${styles.fieldFull}`}>
-                ❓ Core Pain Point (in buyer&apos;s words) *
+                Core Pain Point (in buyer&apos;s words) *
                 <textarea
                   required
                   value={form.pain_point}
@@ -580,7 +570,7 @@ export default function CustomersView() {
                 />
               </label>
               <label className={`${styles.field} ${styles.fieldFull}`}>
-                ⚠️ Observable Symptoms
+                Observable Symptoms
                 <textarea
                   value={form.symptoms}
                   placeholder="e.g. Missed follow-ups, 12 hrs/week spent manually fixing failed syncs, client complaints..."
@@ -588,7 +578,7 @@ export default function CustomersView() {
                 />
               </label>
               <label className={`${styles.field} ${styles.fieldFull}`}>
-                🔍 Root Cause of the Problem
+                Root Cause of the Problem
                 <textarea
                   value={form.root_cause}
                   placeholder="e.g. Fragile point-to-point webhooks without idempotent retries or schema alerts..."
@@ -596,7 +586,7 @@ export default function CustomersView() {
                 />
               </label>
               <label className={`${styles.field} ${styles.fieldFull}`}>
-                💡 Productized Asset Serving Them
+                Productized Asset Serving Them
                 <textarea
                   value={form.solution_offer}
                   placeholder="e.g. Done-for-you Self-Healing Lead Sync Engine + Monthly Reliability Asset"
@@ -622,7 +612,7 @@ export default function CustomersView() {
 
         {customers.length === 0 && !editingId ? (
           <section className={styles.emptyState}>
-            <ShinyHeart size={36} />
+            <HeartHandshake size={36} aria-hidden="true" />
             <h2>No customer profiles saved yet</h2>
             <p>
               Add a customer directly here or click <strong>Serve Customer</strong> on any discovery response inside the
@@ -639,9 +629,14 @@ export default function CustomersView() {
             </div>
           </section>
         ) : (
-          filtered.length > 0 && (
+          filtered.length === 0 && !editingId ? (
+            <section className={styles.emptyState}>
+              <h2>No matching customers</h2>
+              <p>Clear the search or switch to Customers to see all records.</p>
+            </section>
+          ) : filtered.length > 0 && (
             <div className={styles.grid}>
-              <div className={styles.listCol} role="list" aria-label="Customer profiles">
+              <div className={styles.listCol} role="group" aria-label="Customer profiles">
                 {filtered.map((c) => {
                   const isActive = activeCustomer?.customer_id === c.customer_id;
                   return (
@@ -649,7 +644,13 @@ export default function CustomersView() {
                       key={c.customer_id}
                       type="button"
                       className={`${styles.card} ${isActive ? styles.cardActive : ""}`}
-                      onClick={() => setSelectedId(c.customer_id)}
+                      aria-pressed={isActive}
+                      onClick={() => {
+                        setSelectedId(c.customer_id);
+                        if (window.matchMedia("(max-width: 860px)").matches) {
+                          document.getElementById("customer-detail")?.focus();
+                        }
+                      }}
                     >
                       <div className={styles.cardTop}>
                         <span className={styles.statusTag}>{c.status}</span>
@@ -666,7 +667,7 @@ export default function CustomersView() {
               </div>
 
               {activeCustomer && (
-                <article className={styles.detailCol} aria-label={activeCustomer.customer_name}>
+                <article id="customer-detail" className={styles.detailCol} aria-label={activeCustomer.customer_name} tabIndex={-1}>
                   <div className={styles.detailTop}>
                     <div>
                       <span className={styles.statusTag}>
@@ -683,6 +684,10 @@ export default function CustomersView() {
                       </p>
                     </div>
                     <div className={styles.detailActions}>
+                      <a href="#customer-outreach" className="button button-outline" onClick={() => setOutreachOpen(true)}>
+                        <Send size={14} aria-hidden="true" />
+                        <span>Outreach</span>
+                      </a>
                       <button
                         type="button"
                         className="button button-outline"
@@ -713,167 +718,11 @@ export default function CustomersView() {
                     </div>
                   </div>
 
-                  {/* Reach Out Across 7 Brand Channels */}
-                  <section className={styles.reachOutSection} aria-label="Reach out to customer">
-                    <div className={styles.reachOutTop}>
-                      <h3>📣 Reach Out to {activeCustomer.customer_name}</h3>
-                      <span style={{ fontSize: "0.76rem", color: "#78574c" }}>
-                        {activeChannelSetting?.enabled
-                          ? `● ${activeChannelMeta.name} ON`
-                          : `○ ${activeChannelMeta.name} OFF (Enable above for auto-outreach)`}
-                      </span>
-                    </div>
-
-                    <div className={styles.reachGrid}>
-                      {CHANNELS_META.map((ch) => {
-                        const isSelected = activeChannel === ch.id;
-                        const isOn = Boolean(integrations.find((i) => i.channel === ch.id)?.enabled);
-                        return (
-                          <button
-                            key={ch.id}
-                            type="button"
-                            className={`${styles.reachChannelBtn} ${isSelected ? styles.reachChannelBtnActive : ""}`}
-                            onClick={() => setActiveChannel(ch.id)}
-                          >
-                            <ChannelSymbol channel={ch.id} size={20} />
-                            <span>{ch.name}</span>
-                            <small style={{ color: isOn ? "#1d854f" : "#8f756b", fontWeight: 700 }}>
-                              {isOn ? "ON" : "OFF"}
-                            </small>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div>
-                      {salesExperiments.length > 0 && (
-                        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", marginBottom: "8px" }}>
-                          <label htmlFor="cust-sales-exp" style={{ fontSize: "0.78rem", fontWeight: 650 }}>
-                            🎯 Load Sales Page Lab Script:
-                          </label>
-                          <select
-                            id="cust-sales-exp"
-                            value={linkedExperimentId}
-                            onChange={(e) => {
-                              const id = e.target.value;
-                              setLinkedExperimentId(id);
-                              const chosen = salesExperiments.find((x) => x.experiment_id === id);
-                              if (chosen) {
-                                setActiveChannel(chosen.target_channel);
-                                setOutreachDraft(
-                                  `${chosen.full_sales_script}${chosen.call_to_action ? `\n\n${chosen.call_to_action}` : ""}`
-                                );
-                                setOutreachNotice(`🎯 Loaded '${chosen.experiment_title}'`);
-                              }
-                            }}
-                            style={{
-                              padding: "5px 9px",
-                              borderRadius: "9px",
-                              border: "1px solid var(--line)",
-                              fontSize: "0.79rem",
-                            }}
-                          >
-                            <option value="">Default personalized template</option>
-                            {salesExperiments.map((exp) => (
-                              <option key={exp.experiment_id} value={exp.experiment_id}>
-                                {exp.experiment_title} ({exp.custom_emojis})
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className={styles.reachDraftBox}>
-                      <textarea
-                        value={outreachDraft}
-                        onChange={(e) => setOutreachDraft(e.target.value)}
-                        aria-label={`Outreach draft for ${activeChannelMeta.name}`}
-                      />
-                      <div className={styles.reachActionRow}>
-                        <Link
-                          href={`/sales-lab?customerId=${encodeURIComponent(activeCustomer.customer_id)}`}
-                          className="button button-outline"
-                          style={{ minHeight: "34px" }}
-                        >
-                          <span aria-hidden="true">🎯</span>
-                          <span>Refine in Sales Page Lab</span>
-                        </Link>
-                        <button
-                          type="button"
-                          className="button button-outline"
-                          style={{ minHeight: "34px" }}
-                          onClick={() => void copyOutreach()}
-                        >
-                          <Copy size={14} aria-hidden="true" />
-                          <span>Copy Message</span>
-                        </button>
-                        <div className={styles.channelPickerWrap}>
-                          <button
-                            type="button"
-                            className="button button-primary"
-                            style={{ minHeight: "34px" }}
-                            aria-expanded={channelMenuOpen}
-                            onClick={() => setChannelMenuOpen((v) => !v)}
-                          >
-                            <ChannelSymbol channel={activeChannel} size={15} />
-                            <span>Send via Channel</span>
-                            <ChevronDown size={14} aria-hidden="true" />
-                          </button>
-                          {channelMenuOpen && (
-                            <div className={styles.channelDropdownMenu} role="menu" aria-label="Select channel link">
-                              {CHANNELS_META.map((ch) => {
-                                const isOn = Boolean(integrations.find((i) => i.channel === ch.id)?.enabled);
-                                return (
-                                  <a
-                                    key={ch.id}
-                                    role="menuitem"
-                                    href={buildChannelLaunchUrl(ch.id, activeCustomer.contact, outreachDraft)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={styles.channelDropdownItem}
-                                    onClick={() => {
-                                      setActiveChannel(ch.id);
-                                      setChannelMenuOpen(false);
-                                    }}
-                                  >
-                                    <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                                      <ChannelSymbol channel={ch.id} size={16} />
-                                      <span>Open {ch.name}</span>
-                                    </span>
-                                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                                      <small style={{ color: isOn ? "#1d854f" : "#8f756b", fontWeight: 700 }}>
-                                        {isOn ? "ON" : "OFF"}
-                                      </small>
-                                      <ExternalLink size={12} aria-hidden="true" />
-                                    </span>
-                                  </a>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          className="button button-outline"
-                          style={{ minHeight: "34px" }}
-                          onClick={() => void queueFutureAutoOutreach(activeCustomer)}
-                        >
-                          <Send size={14} aria-hidden="true" />
-                          <span>Queue Auto-Send</span>
-                        </button>
-                      </div>
-                      {outreachNotice && (
-                        <p style={{ fontSize: "0.78rem", color: "#226b42", fontWeight: 600 }}>{outreachNotice}</p>
-                      )}
-                    </div>
-                  </section>
-
                   {viewTab === "diagnose" ? (
                     <section className={styles.diagnoseBox} aria-label="Diagnose customer pain and dual buyer chain">
                       <div className={styles.diagnoseTop}>
                         <div>
-                          <h3>🔍 Diagnose Customer Pain &amp; Dual Buyer Chain</h3>
+                          <h3>Diagnose Customer Pain &amp; Dual Buyer Chain</h3>
                           <p>
                             Capture exact buyer pain, observable symptoms, root cause, and map the before, during, and
                             after steps to your solution.
@@ -896,19 +745,19 @@ export default function CustomersView() {
 
                       <div className={styles.diagnoseGrid}>
                         <label className={styles.field}>
-                          ❓ Core Pain Point
+                          Core Pain Point
                           <textarea value={diagPain} onChange={(e) => setDiagPain(e.target.value)} />
                         </label>
                         <label className={styles.field}>
-                          ⚠️ Observable Symptoms
+                Observable Symptoms
                           <textarea value={diagSymptoms} onChange={(e) => setDiagSymptoms(e.target.value)} />
                         </label>
                         <label className={styles.field}>
-                          🔍 Root Cause
+                          Root Cause
                           <textarea value={diagRootCause} onChange={(e) => setDiagRootCause(e.target.value)} />
                         </label>
                         <label className={styles.field}>
-                          💡 How Your Solution Relieves It
+                          How Your Solution Relieves It
                           <textarea value={diagRelief} onChange={(e) => setDiagRelief(e.target.value)} />
                         </label>
                       </div>
@@ -933,23 +782,23 @@ export default function CustomersView() {
                   ) : (
                     <>
                       <section className={styles.block}>
-                        <h3>❓ Core Pain Point</h3>
+                        <h3>Core Pain Point</h3>
                         <p>{activeCustomer.pain_point}</p>
                       </section>
 
                       <section className={styles.block}>
-                        <h3>⚠️ Buyer Symptoms</h3>
+                        <h3>Buyer Symptoms</h3>
                         <p>{activeCustomer.symptoms || "No symptoms recorded yet. Open Diagnose tab to add."}</p>
                       </section>
 
                       <section className={styles.block}>
-                        <h3>🔍 Root Cause of the Problem</h3>
+                        <h3>Root Cause of the Problem</h3>
                         <p>{activeCustomer.root_cause || "No root cause diagnosed yet."}</p>
                       </section>
 
                       {(activeCustomer.before_obstacle || activeCustomer.during_obstacle || activeCustomer.after_obstacle) && (
                         <section className={styles.block}>
-                          <h3>🔗 Dual Buyer Chain</h3>
+                          <h3>Dual Buyer Chain</h3>
                           <p>
                             <strong>Before:</strong> {activeCustomer.before_obstacle || "—"} →{" "}
                             <strong>During:</strong> {activeCustomer.during_obstacle || "—"} →{" "}
@@ -958,8 +807,8 @@ export default function CustomersView() {
                         </section>
                       )}
 
-                      <section className={styles.block} style={{ background: "#f2f8f2", borderColor: "#cde2ce" }}>
-                        <h3 style={{ color: "#2d5930" }}>💡 Solution Offer</h3>
+                      <section className={styles.block}>
+                        <h3>Solution offer</h3>
                         <p>{activeCustomer.solution_offer || "No solution offer assigned yet."}</p>
                       </section>
                     </>
@@ -971,125 +820,274 @@ export default function CustomersView() {
                       <p>{activeCustomer.notes}</p>
                     </section>
                   )}
+                  <details
+                    id="customer-outreach"
+                    className={styles.outreachDisclosure}
+                    open={outreachOpen}
+                    onToggle={(event) => setOutreachOpen(event.currentTarget.open)}
+                  >
+                    <summary>Outreach draft</summary>
+                    <div className={styles.reachOutSection}>
+                      <div className={styles.reachOutTop}>
+                        <h3>Send a message</h3>
+                        <span className={styles.channelState}>
+                          {activeChannelSetting?.enabled
+                            ? `${activeChannelMeta.name} active`
+                            : `${activeChannelMeta.name} paused`}
+                        </span>
+                      </div>
+
+                      <div className={styles.reachGrid}>
+                        {CHANNELS_META.map((ch) => {
+                          const isSelected = activeChannel === ch.id;
+                          const isOn = Boolean(integrations.find((i) => i.channel === ch.id)?.enabled);
+                          return (
+                            <button
+                              key={ch.id}
+                              type="button"
+                              className={`${styles.reachChannelBtn} ${isSelected ? styles.reachChannelBtnActive : ""}`}
+                              onClick={() => setActiveChannel(ch.id)}
+                            >
+                              <ChannelSymbol channel={ch.id} size={20} />
+                              <span>{ch.name}</span>
+                              <small style={{ color: isOn ? "#1d854f" : "#8f756b", fontWeight: 700 }}>
+                                {isOn ? "ON" : "OFF"}
+                              </small>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div>
+                        {salesExperiments.length > 0 && (
+                          <div className={styles.outreachScript}>
+                            <label htmlFor="cust-sales-exp">
+                              Sales Lab draft
+                            </label>
+                            <select
+                              id="cust-sales-exp"
+                              value={linkedExperimentId}
+                              onChange={(e) => {
+                                const id = e.target.value;
+                                setLinkedExperimentId(id);
+                                const chosen = salesExperiments.find((x) => x.experiment_id === id);
+                                if (chosen) {
+                                  setActiveChannel(chosen.target_channel);
+                                  setOutreachDraft(
+                                    `${chosen.full_sales_script}${chosen.call_to_action ? `\n\n${chosen.call_to_action}` : ""}`
+                                  );
+                                  setOutreachNotice(`Loaded '${chosen.experiment_title}'`);
+                                }
+                              }}
+                            >
+                              <option value="">Default personalized template</option>
+                              {salesExperiments.map((exp) => (
+                                <option key={exp.experiment_id} value={exp.experiment_id}>
+                                  {exp.experiment_title} ({exp.custom_emojis})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className={styles.reachDraftBox}>
+                        <textarea
+                          value={outreachDraft}
+                          onChange={(e) => setOutreachDraft(e.target.value)}
+                          aria-label={`Outreach draft for ${activeChannelMeta.name}`}
+                        />
+                        <div className={styles.reachActionRow}>
+                          <Link
+                            href={`/sales-lab?customerId=${encodeURIComponent(activeCustomer.customer_id)}`}
+                            className="button button-outline"
+                            style={{ minHeight: "34px" }}
+                          >
+                            <Target size={16} aria-hidden="true" />
+                            <span>Refine in Sales Page Lab</span>
+                          </Link>
+                          <button
+                            type="button"
+                            className="button button-outline"
+                            style={{ minHeight: "34px" }}
+                            onClick={() => void copyOutreach()}
+                          >
+                            <Copy size={14} aria-hidden="true" />
+                            <span>Copy Message</span>
+                          </button>
+                          <div className={styles.channelPickerWrap}>
+                            <button
+                              type="button"
+                              className="button button-primary"
+                              style={{ minHeight: "34px" }}
+                              aria-expanded={channelMenuOpen}
+                              onClick={() => setChannelMenuOpen((v) => !v)}
+                            >
+                              <ChannelSymbol channel={activeChannel} size={15} />
+                              <span>Send via Channel</span>
+                              <ChevronDown size={14} aria-hidden="true" />
+                            </button>
+                            {channelMenuOpen && (
+                              <div className={styles.channelDropdownMenu} aria-label="Select channel link">
+                                {CHANNELS_META.map((ch) => {
+                                  const isOn = Boolean(integrations.find((i) => i.channel === ch.id)?.enabled);
+                                  return (
+                                    <a
+                                      key={ch.id}
+                                      href={buildChannelLaunchUrl(ch.id, activeCustomer.contact, outreachDraft)}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className={styles.channelDropdownItem}
+                                      onClick={() => {
+                                        setActiveChannel(ch.id);
+                                        setChannelMenuOpen(false);
+                                      }}
+                                    >
+                                      <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                                        <ChannelSymbol channel={ch.id} size={16} />
+                                        <span>Open {ch.name}</span>
+                                      </span>
+                                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                                        <small style={{ color: isOn ? "#1d854f" : "#8f756b", fontWeight: 700 }}>
+                                          {isOn ? "ON" : "OFF"}
+                                        </small>
+                                        <ExternalLink size={12} aria-hidden="true" />
+                                      </span>
+                                    </a>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            className="button button-outline"
+                            style={{ minHeight: "34px" }}
+                            onClick={() => void queueFutureAutoOutreach(activeCustomer)}
+                          >
+                            <Send size={14} aria-hidden="true" />
+                            <span>Queue Auto-Send</span>
+                          </button>
+                        </div>
+                        {outreachNotice && (
+                          <p style={{ fontSize: "0.78rem", color: "#226b42", fontWeight: 600 }}>{outreachNotice}</p>
+                        )}
+                      </div>
+                    </div>
+                  </details>
                 </article>
               )}
             </div>
           )
         )}
+      </section>
 
-        {/* Beneath the Page: Visual Customer Interest Funnel CRM Board */}
-        <section className={styles.funnelSection} aria-label="Customer interest funnel CRM">
-          <div className={styles.funnelHeader}>
-            <div>
-              <span className={styles.kicker}>📊 Interest Funnel CRM</span>
-              <h2>Track Who Is Interested vs Not Interested</h2>
-              <p>
-                Move customers cleanly as replies arrive from Outreach and Sales Page Lab so your pipeline stays crystal
-                clear.
-              </p>
+      {/* Beneath the Page: Visual Customer Interest Funnel CRM Board */}
+      <section className={styles.funnelSection} aria-labelledby="customer-funnel-title">
+        <div className={styles.funnelHeader}>
+          <div>
+            <h2 id="customer-funnel-title">Interest pipeline</h2>
+            <p>Move customers between stages as replies come in.</p>
+          </div>
+          <div className={styles.stats}>
+            <div className={styles.statPill}>
+              <small>Interested</small>
+              <strong style={{ color: "#1d7a47" }}>
+                {customers.filter((c) => c.interest_stage === "Interested").length}
+              </strong>
             </div>
-            <div className={styles.stats}>
-              <div className={styles.statPill}>
-                <small>Interested</small>
-                <strong style={{ color: "#1d7a47" }}>
-                  {customers.filter((c) => c.interest_stage === "Interested").length}
-                </strong>
-              </div>
-              <div className={styles.statPill}>
-                <small>Follow-Up</small>
-                <strong>{customers.filter((c) => !c.interest_stage || c.interest_stage === "Considering").length}</strong>
-              </div>
-              <div className={styles.statPill}>
-                <small>Not Interested</small>
-                <strong style={{ color: "#8a5a52" }}>
-                  {customers.filter((c) => c.interest_stage === "Not Interested").length}
-                </strong>
-              </div>
+            <div className={styles.statPill}>
+              <small>Follow-Up</small>
+              <strong>{customers.filter((c) => !c.interest_stage || c.interest_stage === "Considering").length}</strong>
+            </div>
+            <div className={styles.statPill}>
+              <small>Not Interested</small>
+              <strong style={{ color: "#8a5a52" }}>
+                {customers.filter((c) => c.interest_stage === "Not Interested").length}
+              </strong>
             </div>
           </div>
+        </div>
 
-          <div className={styles.funnelColumns}>
-            {(
-              [
-                {
-                  key: "Interested" as CustomerInterestStage,
-                  title: "🔥 Interested",
-                  subtitle: "Replied positively or wants a walkthrough",
-                },
-                {
-                  key: "Considering" as CustomerInterestStage,
-                  title: "💬 Follow-Up Pipeline",
-                  subtitle: "Outreach sent or awaiting reply",
-                },
-                {
-                  key: "Not Interested" as CustomerInterestStage,
-                  title: "✖️ Not Interested",
-                  subtitle: "Passed for now or wrong timing",
-                },
-              ] as const
-            ).map((bucket) => {
-              const bucketItems = customers.filter((c) => {
-                const st = c.interest_stage || "Considering";
-                return st === bucket.key;
-              });
-              return (
-                <div key={bucket.key} className={styles.funnelColumn}>
-                  <div className={styles.funnelColumnHead}>
-                    <div>
-                      <strong>{bucket.title}</strong>
-                      <small>{bucket.subtitle}</small>
-                    </div>
-                    <span className={styles.funnelCount}>{bucketItems.length}</span>
+        <div className={styles.funnelColumns}>
+          {(
+            [
+              {
+                key: "Interested" as CustomerInterestStage,
+                title: "Interested",
+                subtitle: "Replied positively or wants a walkthrough",
+              },
+              {
+                key: "Considering" as CustomerInterestStage,
+                title: "Follow-Up Pipeline",
+                subtitle: "Outreach sent or awaiting reply",
+              },
+              {
+                key: "Not Interested" as CustomerInterestStage,
+                title: "Not Interested",
+                subtitle: "Passed for now or wrong timing",
+              },
+            ] as const
+          ).map((bucket) => {
+            const bucketItems = customers.filter((c) => {
+              const st = c.interest_stage || "Considering";
+              return st === bucket.key;
+            });
+            return (
+              <div key={bucket.key} className={styles.funnelColumn}>
+                <div className={styles.funnelColumnHead}>
+                  <div>
+                    <strong>{bucket.title}</strong>
+                    <small>{bucket.subtitle}</small>
                   </div>
-
-                  {bucketItems.length === 0 ? (
-                    <p className={styles.funnelEmpty}>No customers in {bucket.title} yet.</p>
-                  ) : (
-                    <div className={styles.funnelCardStack}>
-                      {bucketItems.map((c) => (
-                        <div key={`funnel-${c.customer_id}`} className={styles.funnelMiniCard}>
-                          <button
-                            type="button"
-                            className={styles.funnelCardTitleBtn}
-                            onClick={() => {
-                              setSelectedId(c.customer_id);
-                              window.scrollTo({ top: 0, behavior: "smooth" });
-                            }}
-                          >
-                            <strong>
-                              {c.customer_name}
-                              {c.company ? ` · ${c.company}` : ""}
-                            </strong>
-                            <span>{c.pain_point}</span>
-                          </button>
-                          <div className={styles.funnelMoveRow}>
-                            {(["Interested", "Considering", "Not Interested"] as CustomerInterestStage[]).map((target) => {
-                              const current = c.interest_stage || "Considering";
-                              const isCurrent = current === target;
-                              return (
-                                <button
-                                  key={target}
-                                  type="button"
-                                  className={`${styles.funnelMoveBtn} ${isCurrent ? styles.funnelMoveBtnActive : ""}`}
-                                  onClick={() => void moveCustomerInterest(c, target)}
-                                >
-                                  {target === "Considering" ? "Follow-Up" : target}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <span className={styles.funnelCount}>{bucketItems.length}</span>
                 </div>
-              );
-            })}
-          </div>
-        </section>
-      </main>
 
-      <SiteFooter isLanding={false} />
-    </div>
+                {bucketItems.length === 0 ? (
+                  <p className={styles.funnelEmpty}>No customers in {bucket.title} yet.</p>
+                ) : (
+                  <div className={styles.funnelCardStack}>
+                    {bucketItems.map((c) => (
+                      <div key={`funnel-${c.customer_id}`} className={styles.funnelMiniCard}>
+                        <button
+                          type="button"
+                          className={styles.funnelCardTitleBtn}
+                          onClick={() => {
+                            setSelectedId(c.customer_id);
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                        >
+                          <strong>
+                            {c.customer_name}
+                            {c.company ? ` · ${c.company}` : ""}
+                          </strong>
+                          <span>{c.pain_point}</span>
+                        </button>
+                        <div className={styles.funnelMoveRow}>
+                          {(["Interested", "Considering", "Not Interested"] as CustomerInterestStage[]).map((target) => {
+                            const current = c.interest_stage || "Considering";
+                            const isCurrent = current === target;
+                            return (
+                              <button
+                                key={target}
+                                type="button"
+                                className={`${styles.funnelMoveBtn} ${isCurrent ? styles.funnelMoveBtnActive : ""}`}
+                                onClick={() => void moveCustomerInterest(c, target)}
+                              >
+                                {target === "Considering" ? "Follow-Up" : target}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    </WorkspacePage>
   );
 }

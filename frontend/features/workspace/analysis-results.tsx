@@ -1,3 +1,4 @@
+import { stripDecorativeEmoji } from "../../lib/display-text";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -408,7 +409,6 @@ export default function ArtifactPanel({
                   | {
                       experiment_title?: string;
                       target_channel?: string;
-                      custom_emojis?: string;
                       hook_variant_a?: string;
                       hook_variant_b?: string;
                       full_sales_script?: string;
@@ -422,21 +422,20 @@ export default function ArtifactPanel({
                     <div className={styles.sectionHeading}>
                       <Sparkles size={18} aria-hidden="true" />
                       <div>
-                        <h3>{salesOut.experiment_title ?? "Generated Sales Script Artifact"}</h3>
+                        <h3>{stripDecorativeEmoji(salesOut.experiment_title ?? "Generated Sales Script Artifact")}</h3>
                         <p>
-                          Channel: {salesOut.target_channel ?? "whatsapp"} · Emoji Experiment:{" "}
-                          {salesOut.custom_emojis ?? "🎯 ⚡ 🛠️"}
+                          Channel: {salesOut.target_channel ?? "whatsapp"}
                         </p>
                       </div>
                     </div>
                     {salesOut.hook_variant_a && (
                       <p style={{ fontSize: "0.83rem", marginBottom: "6px" }}>
-                        <strong>Hook A:</strong> {salesOut.hook_variant_a}
+                        <strong>Hook A:</strong> {stripDecorativeEmoji(salesOut.hook_variant_a)}
                       </p>
                     )}
                     {salesOut.hook_variant_b && (
                       <p style={{ fontSize: "0.83rem", marginBottom: "10px" }}>
-                        <strong>Hook B:</strong> {salesOut.hook_variant_b}
+                        <strong>Hook B:</strong> {stripDecorativeEmoji(salesOut.hook_variant_b)}
                       </p>
                     )}
                     <pre
@@ -452,11 +451,11 @@ export default function ArtifactPanel({
                         margin: 0,
                       }}
                     >
-                      {salesOut.full_sales_script}
+                      {stripDecorativeEmoji(salesOut.full_sales_script)}
                     </pre>
                     {salesOut.call_to_action && (
                       <p style={{ fontSize: "0.82rem", color: "var(--muted)", marginTop: "8px" }}>
-                        <strong>CTA:</strong> {salesOut.call_to_action}
+                        <strong>CTA:</strong> {stripDecorativeEmoji(salesOut.call_to_action)}
                       </p>
                     )}
                     <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "10px" }}>
@@ -465,7 +464,7 @@ export default function ArtifactPanel({
                         className="button button-primary"
                         style={{ minHeight: "34px", fontSize: "0.8rem" }}
                       >
-                        <span>🎯 Refine in Sales Page Lab</span>
+                        <span>Refine in Sales Page Lab</span>
                         <ArrowUpRight size={14} aria-hidden="true" />
                       </Link>
                       <Link
@@ -473,7 +472,7 @@ export default function ArtifactPanel({
                         className="button button-outline"
                         style={{ minHeight: "34px", fontSize: "0.8rem" }}
                       >
-                        <span>💖 Serve Your Customers</span>
+                        <span>Serve Your Customers</span>
                       </Link>
                     </div>
                   </section>

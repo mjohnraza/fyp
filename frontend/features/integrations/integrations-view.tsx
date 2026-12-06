@@ -1,9 +1,9 @@
 "use client";
 
-import { Check, PlugZap } from "lucide-react";
+import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CHANNELS_META, ChannelSymbol, type ChannelId } from "../../components/channel-icons";
-import { SiteFooter, SiteHeader } from "../../components/site-shell";
+import { WorkspacePage } from "../../components/workspace-page";
 import {
   defaultIntegrations,
   fetchAllIntegrations,
@@ -56,82 +56,57 @@ export default function IntegrationsView() {
   const enabledCount = settings.filter((s) => s.enabled).length;
 
   return (
-    <div className={styles.page}>
-      <a href="#main" className="skip-link">
-        Skip to Integrations
-      </a>
-      <SiteHeader isLanding={false} />
+    <WorkspacePage
+      title="Integrations"
+      description="Enable outreach channels and manage sender details."
+      stats={[
+        { label: "Active channels", value: enabledCount + " / " + CHANNELS_META.length },
+      ]}
+    >
 
-      <main id="main" className={styles.shell}>
-        <header className={styles.header}>
-          <div>
-            <span className={styles.kicker}>
-              <PlugZap size={14} aria-hidden="true" /> Outreach Integrations Module
-            </span>
-            <h1>Turn Channels On or Off for Customer Outreach</h1>
-            <p>
-              Toggle WhatsApp, Instagram, Telegram, Gmail, Substack, Reddit, and LinkedIn right next to their brand
-              symbols. Enabled channels are immediately ready in <strong>Serve Your Customers</strong> for manual or
-              future automated outreach.
-            </p>
-          </div>
-          <div className={styles.stats}>
-            <div className={styles.statPill}>
-              <small>Active channels</small>
-              <strong>
-                {enabledCount} / {CHANNELS_META.length}
-              </strong>
-            </div>
-            <div className={styles.statPill}>
-              <small>Future mode</small>
-              <strong>Auto-Ready</strong>
-            </div>
-          </div>
-        </header>
+      <section className={styles.grid} aria-label="Outreach integrations list">
+        {CHANNELS_META.map((meta) => {
+          const setting = settings.find((s) => s.channel === meta.id) ?? {
+            channel: meta.id,
+            enabled: false,
+            handle: "",
+            automation_mode: "future_auto" as const,
+          };
 
-        <section className={styles.grid} aria-label="Outreach integrations list">
-          {CHANNELS_META.map((meta) => {
-            const setting = settings.find((s) => s.channel === meta.id) ?? {
-              channel: meta.id,
-              enabled: false,
-              handle: "",
-              automation_mode: "future_auto" as const,
-            };
-
-            return (
-              <article
-                key={meta.id}
-                className={`${styles.card} ${setting.enabled ? styles.cardEnabled : ""}`}
-              >
-                <div className={styles.cardHeader}>
-                  <div className={styles.brandRow}>
-                    <span className={styles.symbolWrap}>
-                      <ChannelSymbol channel={meta.id} size={26} />
-                    </span>
-                    <div className={styles.brandText}>
-                      <h2>{meta.name}</h2>
-                      <span className={`${styles.statusLabel} ${setting.enabled ? styles.statusLabelOn : ""}`}>
-                        {setting.enabled ? "● Active (ON)" : "○ Paused (OFF)"}
-                      </span>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={setting.enabled}
-                    aria-label={`Toggle ${meta.name} integration`}
-                    className={`${styles.switchBtn} ${setting.enabled ? styles.switchBtnOn : ""}`}
-                    onClick={() => void toggleChannel(meta.id)}
-                  >
-                    <span className={styles.switchKnob} />
-                  </button>
+          return (
+            <article
+              key={meta.id}
+              className={`${styles.card} ${setting.enabled ? styles.cardEnabled : ""}`}
+            >
+              <div className={styles.brandRow}>
+                <span className={styles.symbolWrap}>
+                  <ChannelSymbol channel={meta.id} size={26} />
+                </span>
+                <div className={styles.brandText}>
+                  <h2>{meta.name}</h2>
+                  <span className={`${styles.statusLabel} ${setting.enabled ? styles.statusLabelOn : ""}`}>
+                    {setting.enabled ? "Active" : "Paused"}
+                  </span>
+                  <p className={styles.desc}>{meta.tagline}</p>
                 </div>
+              </div>
 
-                <p className={styles.desc}>{meta.tagline}</p>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={setting.enabled}
+                aria-label={`Toggle ${meta.name} integration`}
+                className={`${styles.switchBtn} ${setting.enabled ? styles.switchBtnOn : ""}`}
+                onClick={() => void toggleChannel(meta.id)}
+              >
+                <span className={styles.switchKnob} />
+              </button>
 
+              <div className={styles.channelConfig}>
+                <label className={styles.handleLabel} htmlFor={"sender-" + meta.id}>Sender details</label>
                 <div className={styles.handleRow}>
                   <input
+                    id={"sender-" + meta.id}
                     className={styles.handleInput}
                     value={setting.handle}
                     placeholder={meta.placeholderHandle}
@@ -153,15 +128,16 @@ export default function IntegrationsView() {
                     )}
                   </button>
                 </div>
+              </div>
 
-                <div className={styles.futureTag}>🤖 {meta.futureAutomationNote}</div>
-              </article>
-            );
-          })}
-        </section>
-      </main>
-
-      <SiteFooter isLanding={false} />
-    </div>
+              <details className={styles.futureTag}>
+                <summary>Automation plans</summary>
+                <p>{meta.futureAutomationNote}</p>
+              </details>
+            </article>
+          );
+        })}
+      </section>
+    </WorkspacePage>
   );
 }

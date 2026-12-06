@@ -10,9 +10,10 @@ import {
   Search,
   Sparkles,
   Trash2,
+  Archive,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { SiteFooter, SiteHeader } from "../../components/site-shell";
+import { WorkspacePage } from "../../components/workspace-page";
 import { resolveSavedFounderName } from "../authority/authority-store";
 import { currency, readable } from "../workspace/analysis-results";
 import {
@@ -108,43 +109,21 @@ export default function VaultView() {
   }
 
   return (
-    <div className={styles.vaultPage}>
-      <a href="#main" className="skip-link">
-        Skip to Vault
-      </a>
-      <SiteHeader isLanding={false} />
+    <WorkspacePage
+      title="Opportunity Vault"
+      description="Revisit saved conversations, decision memos, and validation notes."
+      stats={[
+        { label: "Saved items", value: displayItems.length },
+        { label: "Unlocked memos", value: unlockedCount },
+        { label: "Average score", value: avgScore !== null ? avgScore.toFixed(1) + "/100" : "—" },
+      ]}
+    >
 
-      <main id="main" className={styles.vaultShell}>
-        <header className={styles.vaultHeader}>
-          <div>
-            <span className={styles.vaultKicker}>
-              <span aria-hidden="true">🎁</span> Opportunity Vault
-            </span>
-            <h1>Saved Discoveries &amp; Decision Memos</h1>
-            <p>
-              Revisit saved Founder Workspace chat responses, inspect unlocked Decision Memos, and keep your
-              validation notes in one place.
-            </p>
-          </div>
-          <div className={styles.vaultStats}>
-            <div className={styles.statPill}>
-              <small>Saved items</small>
-              <strong>{displayItems.length}</strong>
-            </div>
-            <div className={styles.statPill}>
-              <small>Memos unlocked</small>
-              <strong>{unlockedCount}</strong>
-            </div>
-            <div className={styles.statPill}>
-              <small>Avg score</small>
-              <strong>{avgScore !== null ? `${avgScore.toFixed(1)}/100` : "—"}</strong>
-            </div>
-          </div>
-        </header>
-
+      <section aria-labelledby="saved-items-title">
+        <h2 id="saved-items-title" className={styles.sectionTitle}>Saved items</h2>
         {items.length === 0 ? (
           <section className={styles.emptyVault}>
-            <span style={{ fontSize: "1.9rem" }} aria-hidden="true">🎁</span>
+            <Archive size={32} aria-hidden="true" />
             <h2>Your Vault is empty</h2>
             <p>
               Run an opportunity analysis or MCP agent loop in the Founder Workspace and click{" "}
@@ -181,14 +160,12 @@ export default function VaultView() {
                     key={value}
                     type="button"
                     className={modeFilter === value ? styles.filterBtnActive : styles.filterBtn}
+                    aria-pressed={modeFilter === value}
                     onClick={() => setModeFilter(value)}
                   >
                     {label}
                   </button>
                 ))}
-                <Link href="/app" className="button button-outline" style={{ minHeight: "36px" }}>
-                  Back to Workspace
-                </Link>
               </div>
             </div>
 
@@ -199,7 +176,7 @@ export default function VaultView() {
               </section>
             ) : (
               <div className={styles.vaultGrid}>
-                <div className={styles.listCol} role="list" aria-label="Saved responses">
+                <div className={styles.listCol} role="group" aria-label="Saved responses">
                   {filtered.map((item) => {
                     const isActive = activeItem?.id === item.id;
                     return (
@@ -207,7 +184,13 @@ export default function VaultView() {
                         key={item.id}
                         type="button"
                         className={`${styles.vaultCard} ${isActive ? styles.vaultCardActive : ""}`}
-                        onClick={() => setSelectedId(item.id)}
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          setSelectedId(item.id);
+                          if (window.matchMedia("(max-width: 860px)").matches) {
+                            document.getElementById("vault-detail")?.focus();
+                          }
+                        }}
                       >
                         <div className={styles.vaultCardTop}>
                           <span className={styles.modeTag}>
@@ -226,7 +209,7 @@ export default function VaultView() {
                 </div>
 
                 {activeItem && (
-                  <article className={styles.detailCol} aria-label={activeItem.title}>
+                  <article id="vault-detail" className={styles.detailCol} aria-label={activeItem.title} tabIndex={-1}>
                     <div className={styles.detailTop}>
                       <div>
                         <span className={styles.modeTag}>
@@ -291,7 +274,7 @@ export default function VaultView() {
                         <img
                           src={activeItem.generatedImageUrl}
                           alt={activeItem.title}
-                          style={{ width: "100%", borderRadius: "10px", border: "1px solid #e4d6ce" }}
+                          style={{ width: "100%", borderRadius: "var(--workspace-panel-radius)", border: "1px solid #e4d6ce" }}
                         />
                         {activeItem.generatedImagePrompt && (
                           <p style={{ fontSize: "0.8rem", color: "var(--muted)" }}>
@@ -371,9 +354,7 @@ export default function VaultView() {
             )}
           </>
         )}
-      </main>
-
-      <SiteFooter isLanding={false} />
-    </div>
+      </section>
+    </WorkspacePage>
   );
 }

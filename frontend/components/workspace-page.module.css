@@ -1,0 +1,89 @@
+.page {
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.content {
+  width: min(var(--workspace-content-width), calc(100% - 2rem));
+  margin-inline: auto;
+  margin-block: clamp(16px, 4vw, 36px) clamp(24px, 4vw, 48px);
+  padding: 0 0 clamp(28px, 5vw, 56px);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.header {
+  display: grid;
+  gap: 12px;
+  padding: clamp(16px, 2.5vw, 26px);
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--workspace-panel-radius);
+  background: linear-gradient(105deg, var(--panel) 24%, var(--workspace-tint));
+}
+
+.intro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+}
+
+.intro h1 {
+  font-size: clamp(1.9rem, 4vw, 2.85rem);
+  line-height: 1.13;
+  letter-spacing: -.04em;
+}
+
+.intro p {
+  max-width: 62ch;
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  padding-top: 10px;
+  border-top: 1px solid var(--auth-preview-border);
+}
+
+.stats > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--text-control);
+}
+
+.stats dt { color: var(--muted); }
+.stats dd { color: var(--workspace-focus-ink); font-variant-numeric: tabular-nums; font-weight: 700; }
+.sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-block: 0 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.sections a {
+  min-height: var(--navbar-control-height);
+  border-radius: var(--navbar-control-radius);
+  padding: 5px 10px;
+  font-size: var(--text-caption);
+  white-space: normal;
+}
+.body > [id], .body :is(section, h2, nav)[id] { scroll-margin-top: 72px; }
+.intro > div, .body { min-width: 0; }
+.body :where(img, video, canvas, input, select, textarea, button) { max-inline-size: 100%; }
+.body :where(select, textarea, input) { min-inline-size: 0; }
+.body :where(pre) { max-inline-size: 100%; overflow-x: auto; }
+.body [tabindex="-1"], .body details[id] { scroll-margin-top: 72px; }
+@media (max-width: 480px) {
+  .content { width: calc(100% - 24px); }
+  .header { padding: 14px; }
+  .stats { gap: 5px 16px; }
+}

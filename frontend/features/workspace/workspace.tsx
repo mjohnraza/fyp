@@ -1,5 +1,6 @@
 "use client";
 
+import { stripDecorativeEmoji } from "../../lib/display-text";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -14,8 +15,6 @@ import {
   Compass,
   Cpu,
   Download,
-  Eye,
-  EyeOff,
   FileText,
   Image as ImageIcon,
   Layers,
@@ -33,10 +32,15 @@ import {
   Wrench,
   X,
   XCircle,
+  Archive,
+  BadgeCheck,
+  HeartHandshake,
+  Plug,
+  Target,
 } from "lucide-react";
 import { type ChangeEvent, type FormEvent, type KeyboardEvent, Fragment, useEffect, useRef, useState } from "react";
 import { Brand } from "../../components/site-shell";
-import { ColorHouse, ShinyHeart, ThemeToggleButton } from "../../components/theme-toggle";
+import { WorkspaceInspector } from "./workspace-inspector";
 import {
   type AuthorityCustomInputs,
   type AuthorityProfileRecord,
@@ -78,6 +82,13 @@ import styles from "./workspace.module.css";
 type User = { user_id?: string; full_name: string; scopes: string[] };
 type AuthOptions = { google: boolean; sandbox: boolean };
 type RunMode = "auto" | "pipeline" | "agent" | "chat";
+
+const runModeLabels: Record<RunMode, string> = {
+  auto: "Auto",
+  pipeline: "Pipeline",
+  agent: "MCP Agent",
+  chat: "Chat",
+};
 
 type HarnessRoutingInfo = {
   intent: string;
@@ -168,7 +179,6 @@ function getGeneratedImageOutput(aRes?: AgentExecutionResult): GeneratedImageOut
 type GeneratedSalesScriptOutput = {
   experiment_title?: string;
   target_channel?: string;
-  custom_emojis?: string;
   hook_variant_a?: string;
   hook_variant_b?: string;
   full_sales_script?: string;
@@ -211,28 +221,28 @@ const starterPresets: {
   skills_text: string;
 }[] = [
   {
-    label: "🎓 Student",
+    label: "Student",
     summary: "Notes, study guides, research & templates",
     category: "DEVELOPER_TOOLING",
     bio: "University student turning class notes and research summaries into practical guides",
     skills_text: "research summaries, study guides, templates, organization",
   },
   {
-    label: "👩‍🏫 Teacher & Tutor",
+    label: "Teacher & Tutor",
     summary: "Lessons, practice packs & workshops",
     category: "WORKFLOW_AUTOMATION",
     bio: "Teacher helping students master tough topics with simple explanations and practice kits",
     skills_text: "teaching, lesson planning, practice quizzes, mentoring",
   },
   {
-    label: "🎨 Design & Content",
+    label: "Design & Content",
     summary: "Visuals, writing, slides & editing",
     category: "DEVELOPER_TOOLING",
     bio: "Designer and writer helping teams present ideas clearly and build trust",
     skills_text: "graphic design, writing, editing, storytelling",
   },
   {
-    label: "💻 Software & Ops",
+    label: "Software & Ops",
     summary: "Automations, spreadsheets & tools",
     category: "WORKFLOW_AUTOMATION",
     bio: "Builder turning slow manual workflows into reliable systems and simple checklists",
@@ -374,6 +384,7 @@ export default function Workspace() {
   const [beaconEntries, setBeaconEntries] = useState<BeaconLogEntry[]>([]);
   const [beaconInsights, setBeaconInsights] = useState<string[]>([]);
   const [beaconBusy, setBeaconBusy] = useState(false);
+  const [beaconError, setBeaconError] = useState(false);
   const [selectedTools, setSelectedTools] = useState<string[]>([]);
   const [running, setRunning] = useState<"analysis" | "memo" | "agent" | "llm">();
 
@@ -384,12 +395,13 @@ export default function Workspace() {
   const [customersList, setCustomersList] = useState<CustomerProfile[]>([]);
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [recentsVisible, setRecentsVisible] = useState(false);
+  const [recentsVisible, setRecentsVisible] = useState(true);
   const [artifactOpen, setArtifactOpen] = useState(true);
   const [artifactTab, setArtifactTab] = useState<ArtifactTab>("overview");
   const [agentArtifactTab, setAgentArtifactTab] = useState<AgentArtifactTab>("outputs");
 
   const [constraintsOpen, setConstraintsOpen] = useState(false);
+  const [composerOptionsOpen, setComposerOptionsOpen] = useState(false);
   const [userAuthority, setUserAuthority] = useState<AuthorityProfileRecord | null>(null);
   const [authorityGateOpen, setAuthorityGateOpen] = useState(false);
   const [authorityStepIdx, setAuthorityStepIdx] = useState(0);
@@ -405,6 +417,7 @@ export default function Workspace() {
   const authoritySaveSeq = useRef(0);
   const authorityPersistRef = useRef(persistAuthorityDraft);
   const [connectorsOpen, setConnectorsOpen] = useState(false);
+  const [connectorsError, setConnectorsError] = useState(false);
   const [skillsList, setSkillsList] = useState<SkillSummary[]>([]);
   const [toolsList, setToolsList] = useState<ToolSummary[]>([]);
   const [connectorsBusy, setConnectorsBusy] = useState(false);
@@ -759,7 +772,7 @@ export default function Workspace() {
   }, [signedIn, user?.user_id]);
 
   useEffect(() => {
-    if (!constraintsOpen && !connectorsOpen && !mentionOpen) return;
+    if (!constraintsOpen && !mentionOpen) return;
     function onPointerDown(event: MouseEvent) {
       if (composerWrapRef.current && !composerWrapRef.current.contains(event.target as Node)) {
         setConstraintsOpen(false);
@@ -769,7 +782,6 @@ export default function Workspace() {
     function onKeyDown(event: globalThis.KeyboardEvent) {
       if (event.key === "Escape") {
         setConstraintsOpen(false);
-        setConnectorsOpen(false);
         setMentionOpen(false);
       }
     }
@@ -779,7 +791,7 @@ export default function Workspace() {
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [constraintsOpen, connectorsOpen, mentionOpen]);
+  }, [constraintsOpen, mentionOpen]);
 
   useEffect(() => {
     if (turns.length > 0) {
@@ -903,6 +915,7 @@ export default function Workspace() {
   async function loadConnectors(attachMcp = mcpAttached) {
     setConnectorsOpen(true);
     setConnectorsBusy(true);
+    setConnectorsError(false);
     try {
       const [skills, tools] = await Promise.all([
         api<SkillSummary[]>("agent/skills"),
@@ -912,7 +925,7 @@ export default function Workspace() {
       setToolsList(tools);
       setMcpAttached(attachMcp);
     } catch {
-      // Keep modal visible even if tools inspect partially fails
+      setConnectorsError(true);
     } finally {
       setConnectorsBusy(false);
     }
@@ -982,12 +995,13 @@ export default function Workspace() {
   async function loadBeaconTelemetry() {
     setBeaconOpen(true);
     setBeaconBusy(true);
+    setBeaconError(false);
     try {
       const data = await api<{ entries: BeaconLogEntry[]; insights: string[] }>("harness/beacon");
       setBeaconEntries(data.entries ?? []);
       setBeaconInsights(data.insights ?? []);
     } catch {
-      // Keep modal open cleanly
+      setBeaconError(true);
     } finally {
       setBeaconBusy(false);
     }
@@ -1741,27 +1755,15 @@ export default function Workspace() {
         )}
 
         <form className={styles.composerCard} onSubmit={submitComposer} aria-label="Opportunity discovery composer">
-          <div className={styles.bioRow}>
-            <label htmlFor={docked ? "bio-docked" : "bio-home"} className={styles.bioLabel}>
-              Background
-            </label>
-            <input
-              id={docked ? "bio-docked" : "bio-home"}
-              className={styles.bioInput}
-              disabled={busy}
-              value={profile.bio}
-              placeholder="e.g. Senior Python engineer experienced in B2B automation and APIs"
-              onChange={(e) => update("bio", e.target.value)}
-            />
-          </div>
-
           <textarea
             ref={textareaRef}
+            aria-label="Message"
+            data-focus-container
             className={`${styles.promptTextarea} ${docked ? styles.promptTextareaDocked : ""}`}
             disabled={busy}
             value={profile.skills_text}
             onKeyDown={handleTextareaKeyDown}
-            placeholder="Describe your skills or type @ to load tools into chat (e.g. @generate_sales_script, @generate_image, @generate_founder_decision_memo)..."
+            placeholder="Describe your skills or ask a question. Type @ to use a tool."
             onChange={handleSkillsChange}
           />
 
@@ -1821,7 +1823,6 @@ export default function Workspace() {
                 <AtSign size={13} aria-hidden="true" />
                 <span>
                   Tools{selectedTools.length > 0 ? ` (${selectedTools.length})` : ""}
-                  {hitlToolsCatalog.length > 0 ? ` · ${hitlToolsCatalog.length} HITL` : ""}
                 </span>
               </button>
 
@@ -1830,6 +1831,7 @@ export default function Workspace() {
                 <select
                   className={styles.chipSelect}
                   aria-label="Focus domain"
+                  data-focus-container
                   disabled={busy}
                   value={categories.includes(profile.category) ? profile.category : ""}
                   onChange={(e) => update("category", e.target.value)}
@@ -1840,13 +1842,75 @@ export default function Workspace() {
                   {categories.map((cat) => (
                     <option key={cat} value={cat}>
                       {userAuthority && userAuthority.category === cat
-                        ? `👑 ${userAuthority.category_label}`
+                        ? userAuthority.category_label
                         : humanCategoryLabel(cat)}
                     </option>
                   ))}
                 </select>
               </label>
 
+              <label className={styles.chipSelectWrap} title="Execution mode">
+                <Cpu size={13} aria-hidden="true" />
+                <select
+                  className={styles.chipSelect}
+                  aria-label="Execution mode"
+                  data-focus-container
+                  disabled={busy}
+                  value={mode}
+                  onChange={(event) => setMode(event.target.value as RunMode)}
+                >
+                  <option value="auto">Auto</option>
+                  <option value="pipeline">Pipeline</option>
+                  <option value="agent">MCP Agent</option>
+                  <option value="chat">Chat</option>
+                </select>
+              </label>
+
+              <button
+                type="button"
+                className={styles.chipButton}
+                aria-expanded={composerOptionsOpen}
+                aria-controls="composer-options"
+                onClick={() => {
+                  setConstraintsOpen(false);
+                  setMentionOpen(false);
+                  setComposerOptionsOpen((open) => !open);
+                }}
+              >
+                <SlidersHorizontal size={13} aria-hidden="true" />
+                <span>Options</span>
+              </button>
+            </div>
+
+            <button
+              className={styles.sendBtn}
+              type="submit"
+              disabled={busy || categories.length === 0}
+              aria-label={busy ? "Running analysis" : "Run discovery"}
+              title="Run discovery (Enter)"
+            >
+              {busy ? (
+                <LoaderCircle size={16} className={styles.spin} aria-hidden="true" />
+              ) : (
+                <ArrowUp size={16} aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          <div id="composer-options" className={styles.composerOptions} hidden={!composerOptionsOpen}>
+            <div className={styles.bioRow}>
+              <label htmlFor={docked ? "bio-docked" : "bio-home"} className={styles.bioLabel}>
+                Background
+              </label>
+              <input
+                id={docked ? "bio-docked" : "bio-home"}
+                className={styles.bioInput}
+                disabled={busy}
+                value={profile.bio}
+                placeholder="e.g. Senior Python engineer experienced in B2B automation and APIs"
+                onChange={(e) => update("bio", e.target.value)}
+              />
+            </div>
+            <div className={styles.composerChips}>
               <button
                 type="button"
                 className={`${styles.chipButton} ${constraintsOpen ? styles.chipButtonActive : ""}`}
@@ -1855,79 +1919,12 @@ export default function Workspace() {
                   setConstraintsOpen((open) => !open);
                 }}
                 disabled={busy}
+                aria-expanded={constraintsOpen}
                 title="Adjust hours, budget, horizon, and founder name"
               >
                 <SlidersHorizontal size={13} aria-hidden="true" />
-                <span>
-                  {Number.isFinite(profile.available_hours) ? `${profile.available_hours}h` : "?h"} ·{" "}
-                  {Number.isFinite(profile.budget_usd) ? currency.format(profile.budget_usd) : "$?"} ·{" "}
-                  {Number.isFinite(profile.time_horizon_months) ? `${profile.time_horizon_months}mo` : "?mo"}
-                </span>
+                <span>Founder limits</span>
               </button>
-
-              <div className={styles.modeSegment} role="group" aria-label="Execution harness">
-                <div className={styles.hoverTipWrap}>
-                  <button
-                    type="button"
-                    aria-pressed={mode === "auto"}
-                    disabled={busy}
-                    title="Auto (Switch Router): Picks Puter Chat for greetings/Q&A, MCP Agent for @tools, or 13-Agent Pipeline for skills."
-                    onClick={() => setMode("auto")}
-                  >
-                    Auto
-                  </button>
-                  <div className={styles.hoverTip} role="tooltip">
-                    <strong>Auto (Switch Intent Router)</strong>
-                    Automatically picks Chat for greetings/questions, MCP Agent for @tools, or the 13-Agent Pipeline when you list skills.
-                  </div>
-                </div>
-                <div className={styles.hoverTipWrap}>
-                  <button
-                    type="button"
-                    aria-pressed={mode === "pipeline"}
-                    disabled={busy}
-                    title="Pipeline: Runs the 13-agent deterministic scorecard, dual evidence graph, Hormozi offers, and Founder Memo."
-                    onClick={() => setMode("pipeline")}
-                  >
-                    Pipeline
-                  </button>
-                  <div className={styles.hoverTip} role="tooltip">
-                    <strong>13-Agent Discovery Pipeline</strong>
-                    Triangulates evidence, builds dual obstacle-capability graphs, scores 10 dimensions, and builds a 3-tier offer.
-                  </div>
-                </div>
-                <div className={styles.hoverTipWrap}>
-                  <button
-                    type="button"
-                    aria-pressed={mode === "agent"}
-                    disabled={busy}
-                    title="MCP Agent: Runs @-loaded native & MCP tools step-by-step with Human-in-the-Loop gating."
-                    onClick={() => setMode("agent")}
-                  >
-                    MCP Agent
-                  </button>
-                  <div className={styles.hoverTip} role="tooltip">
-                    <strong>Live MCP ReAct Agent</strong>
-                    Runs @-loaded tools step-by-step (like @extract_obstacle_chain or @generate_image) with HITL Approve/Decline.
-                  </div>
-                </div>
-                <div className={styles.hoverTipWrap}>
-                  <button
-                    type="button"
-                    aria-pressed={mode === "chat"}
-                    disabled={busy}
-                    title="Chat: Talk directly with Puter.js LLM in buyer language using your session context & Beacon memory."
-                    onClick={() => setMode("chat")}
-                  >
-                    Chat
-                  </button>
-                  <div className={styles.hoverTip} role="tooltip">
-                    <strong>Conversational Puter.js Chat</strong>
-                    Back-and-forth co-founder dialogue in plain buyer language grounded in your session artifacts and Beacon memory.
-                  </div>
-                </div>
-              </div>
-
               <label
                 className={`${styles.chipSelectWrap} ${
                   !puterEnabled
@@ -1944,6 +1941,7 @@ export default function Workspace() {
                 <select
                   className={styles.chipSelect}
                   aria-label="Puter.js LLM model"
+                  data-focus-container
                   disabled={busy}
                   value={puterEnabled ? puterModel : "off"}
                   onChange={(e) => {
@@ -1971,16 +1969,17 @@ export default function Workspace() {
                   className={`${styles.chipButton} ${includeRootCause ? styles.chipButtonActive : ""}`}
                   onClick={() => setIncludeRootCause((v) => !v)}
                   disabled={busy}
-                  title="Optional: 🔍❓ Find Root & Symptoms of the problem in buyer language"
+                  aria-pressed={includeRootCause}
+                  title="Optional: Find Root & Symptoms of the problem in buyer language"
                 >
                   <span>
                     {includeRootCause
-                      ? "🔍❓ Find Root & Symptoms: On"
-                      : "🔍❓ Find Root & Symptoms: Off"}
+                      ? "Diagnostics: On"
+                      : "Diagnostics: Off"}
                   </span>
                 </button>
                 <div className={styles.hoverTip} role="tooltip">
-                  <strong>🔍❓ Find Root &amp; Symptoms</strong>
+                  <strong>Find Root &amp; Symptoms</strong>
                   When On, responses diagnose buyer symptoms and the underlying root cause in everyday buyer language.
                 </div>
               </div>
@@ -1990,6 +1989,7 @@ export default function Workspace() {
                   type="button"
                   className={`${styles.chipButton} ${useLlm ? styles.chipButtonActive : ""}`}
                   onClick={() => setUseLlm((v) => !v)}
+                  aria-pressed={useLlm}
                   disabled={busy}
                   title="Toggle local Ollama LLM reasoning inside backend MCP loop"
                 >
@@ -1998,20 +1998,6 @@ export default function Workspace() {
                 </button>
               )}
             </div>
-
-            <button
-              className={styles.sendBtn}
-              type="submit"
-              disabled={busy || categories.length === 0}
-              aria-label={busy ? "Running analysis" : "Run discovery"}
-              title="Run discovery (Enter)"
-            >
-              {busy ? (
-                <LoaderCircle size={16} className={styles.spin} aria-hidden="true" />
-              ) : (
-                <ArrowUp size={16} aria-hidden="true" />
-              )}
-            </button>
           </div>
         </form>
       </div>
@@ -2019,7 +2005,7 @@ export default function Workspace() {
   }
 
   return (
-    <div className={styles.shellApp}>
+    <div className={styles.shellApp + " workspace-input-focus"}>
       <a href="#workspace-main" className="skip-link">
         Skip to workspace
       </a>
@@ -2036,6 +2022,7 @@ export default function Workspace() {
       <aside
         className={`${styles.sidebar} ${!sidebarOpen ? styles.sidebarCollapsed : ""}`}
         aria-label="Workspace navigation and history"
+        inert={!sidebarOpen}
       >
         <div className={styles.sidebarTop}>
           <Brand />
@@ -2060,106 +2047,105 @@ export default function Workspace() {
           <span>New discovery</span>
         </button>
 
-        <nav className={styles.sidebarLinks} aria-label="Workspace destinations">
-          <Link href="/vault" className={styles.sidebarNavLink}>
-            <span aria-hidden="true">🎁</span>
-            <span>Vault</span>
-            {vaultItems.length > 0 && <span className={styles.sidebarBadge}>{vaultItems.length}</span>}
-          </Link>
-          <Link href="/customers" className={styles.sidebarNavLink}>
-            <ShinyHeart size={15} />
-            <span>Serve Your Customers</span>
-            {customersList.length > 0 && <span className={styles.sidebarBadge}>{customersList.length}</span>}
-          </Link>
-          <Link href="/integrations" className={styles.sidebarNavLink}>
-            <span aria-hidden="true">🔌</span>
-            <span>Integrations</span>
-          </Link>
-          <Link href="/authority" className={styles.sidebarNavLink}>
-            <span aria-hidden="true">👑</span>
-            <span>Authority</span>
-          </Link>
-          <Link href="/sales-lab" className={styles.sidebarNavLink}>
-            <span aria-hidden="true">🎯</span>
-            <span>Sales Page Lab</span>
-          </Link>
-          <Link href="/learning" className={styles.sidebarNavLink}>
-            <span aria-hidden="true">📓</span>
-            <span>Learning module</span>
-          </Link>
-          <Link href="/" className={styles.sidebarNavLink}>
-            <ColorHouse size={15} />
-            <span>Landing overview</span>
-          </Link>
-        </nav>
-
-        <div className={styles.recentsSection}>
-          <button
-            type="button"
-            className={styles.recentsToggleBtn}
-            onClick={() => setRecentsVisible((v) => !v)}
-            aria-expanded={recentsVisible}
-          >
-            <span className={styles.recentsHeading}>
-              Recents {sessions.length > 0 ? `(${sessions.length})` : ""}
-            </span>
-            <span className={styles.recentsToggleMeta}>
-              {recentsVisible ? <EyeOff size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />}
-              <span>{recentsVisible ? "Hide" : "Show"}</span>
-              {recentsVisible ? (
-                <ChevronDown size={13} aria-hidden="true" />
-              ) : (
-                <ChevronRight size={13} aria-hidden="true" />
-              )}
-            </span>
-          </button>
-          {recentsVisible && (
-            <div className={styles.recentsList}>
-              {sessions.length === 0 ? (
-                <p className={styles.recentsEmpty}>
-                  Your opportunity analyses and MCP agent traces appear here.
-                </p>
-              ) : (
-                sessions.map((session) => {
-                  const lastTurn = session.turns[session.turns.length - 1];
-                  const score = lastTurn?.pipelineResult?.scorecard?.composite_score;
-                  const isActive = session.id === activeSessionId;
-                  return (
-                    <div
-                      key={session.id}
-                      className={`${styles.recentItem} ${isActive ? styles.recentItemActive : ""}`}
-                    >
-                      <button
-                        type="button"
-                        className={styles.recentSelect}
-                        onClick={() => selectRecentSession(session)}
-                      >
-                        <span className={styles.recentTitle}>{session.title}</span>
-                        <span className={styles.recentMeta}>
-                          <span>
-                            {lastTurn?.mode === "agent"
-                              ? "MCP Agent"
-                              : lastTurn?.mode === "chat"
-                                ? "Puter Chat"
-                                : "Pipeline"}
-                          </span>
-                          {typeof score === "number" && <span>· {score.toFixed(0)}/100</span>}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.recentDelete}
-                        aria-label={`Delete ${session.title}`}
-                        onClick={() => deleteSession(session.id)}
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  );
-                })
-              )}
+        <div className={styles.sidebarBody}>
+          <nav className={styles.sidebarLinks} aria-label="Workspace destinations">
+            <div className={styles.sidebarGroup} role="group" aria-label="Discovery">
+              <span className={styles.sidebarLabel} aria-hidden="true">Discovery</span>
+              <Link href="/vault" className={styles.sidebarNavLink}>
+                <Archive size={16} aria-hidden="true" />
+                <span>Vault</span>
+                {vaultItems.length > 0 && <span className={styles.sidebarBadge}>{vaultItems.length}</span>}
+              </Link>
+              <Link href="/authority" className={styles.sidebarNavLink}>
+                <BadgeCheck size={16} aria-hidden="true" />
+                <span>Authority</span>
+              </Link>
             </div>
-          )}
+            <div className={styles.sidebarGroup} role="group" aria-label="Customers &amp; outreach">
+              <span className={styles.sidebarLabel} aria-hidden="true">Customers &amp; outreach</span>
+              <Link href="/customers" className={styles.sidebarNavLink}>
+                <HeartHandshake size={15} aria-hidden="true" />
+                <span>Serve Your Customers</span>
+                {customersList.length > 0 && <span className={styles.sidebarBadge}>{customersList.length}</span>}
+              </Link>
+              <Link href="/sales-lab" className={styles.sidebarNavLink}>
+                <Target size={16} aria-hidden="true" />
+                <span>Sales Page Lab</span>
+              </Link>
+              <Link href="/integrations" className={styles.sidebarNavLink}>
+                <Plug size={16} aria-hidden="true" />
+                <span>Integrations</span>
+              </Link>
+            </div>
+          </nav>
+
+          <div className={styles.recentsSection}>
+            <button
+              type="button"
+              className={styles.recentsToggleBtn}
+              onClick={() => setRecentsVisible((v) => !v)}
+              aria-expanded={recentsVisible}
+              aria-controls={recentsVisible ? "workspace-recents" : undefined}
+            >
+              <span className={styles.recentsHeading}>
+                Recents {sessions.length > 0 ? `(${sessions.length})` : ""}
+              </span>
+              <span className={styles.recentsToggleMeta}>
+                {recentsVisible ? (
+                  <ChevronDown size={13} aria-hidden="true" />
+                ) : (
+                  <ChevronRight size={13} aria-hidden="true" />
+                )}
+              </span>
+            </button>
+            {recentsVisible && (
+              <div id="workspace-recents" className={styles.recentsList}>
+                {sessions.length === 0 ? (
+                  <p className={styles.recentsEmpty}>
+                    Your opportunity analyses and MCP agent traces appear here.
+                  </p>
+                ) : (
+                  sessions.map((session) => {
+                    const lastTurn = session.turns[session.turns.length - 1];
+                    const score = lastTurn?.pipelineResult?.scorecard?.composite_score;
+                    const isActive = session.id === activeSessionId;
+                    return (
+                      <div
+                        key={session.id}
+                        className={`${styles.recentItem} ${isActive ? styles.recentItemActive : ""}`}
+                      >
+                        <button
+                          type="button"
+                          className={styles.recentSelect}
+                          onClick={() => selectRecentSession(session)}
+                        >
+                          <span className={styles.recentTitle}>{session.title}</span>
+                          <span className={styles.recentMeta}>
+                            <span>
+                              {lastTurn?.mode === "agent"
+                                ? "MCP Agent"
+                                : lastTurn?.mode === "chat"
+                                  ? "Puter Chat"
+                                  : "Pipeline"}
+                            </span>
+                            {typeof score === "number" && <span>· {score.toFixed(0)}/100</span>}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.recentDelete}
+                          aria-label={`Delete ${session.title}`}
+                          onClick={() => deleteSession(session.id)}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         <div className={styles.sidebarFooter}>
@@ -2206,42 +2192,17 @@ export default function Workspace() {
                   {activeSession?.title ?? "New discovery"}
                 </span>
                 <span className={styles.modeBadge}>
-                  {mode === "auto"
-                    ? "Harness Router (Switch)"
-                    : mode === "agent"
-                      ? "MCP ReAct Agent"
-                      : mode === "chat"
-                        ? "Puter.js LLM Chat"
-                        : "13-Agent Pipeline"}
+                  {runModeLabels[mode]}
                 </span>
               </div>
             </div>
 
-            <div className={styles.topBarRight}>
-              <Link href="/vault" className={styles.topBarBtn} title="Open Gift Opportunity Vault">
-                <span aria-hidden="true">🎁</span>
-                <span>Vault{vaultItems.length > 0 ? ` (${vaultItems.length})` : ""}</span>
-              </Link>
-              <Link href="/customers" className={styles.topBarBtn} title="Store customer profiles, pain points, symptoms & root causes">
-                <ShinyHeart size={14} />
-                <span>Serve Your Customers{customersList.length > 0 ? ` (${customersList.length})` : ""}</span>
-              </Link>
-              <Link href="/integrations" className={styles.topBarBtn} title="Toggle WhatsApp, Instagram, Telegram, Gmail, Substack, Reddit & LinkedIn">
-                <span aria-hidden="true">🔌</span>
-                <span>Integrations</span>
-              </Link>
-              <Link href="/authority" className={styles.topBarBtn} title="Set up founder authority, intake breakdown & capability intersections">
-                <span aria-hidden="true">👑</span>
-                <span>Authority</span>
-              </Link>
-              <Link href="/sales-lab" className={styles.topBarBtn} title="Refine Sales Emoji Experiments & generate compounding-asset sales scripts">
-                <span aria-hidden="true">🎯</span>
-                <span>Sales Page Lab</span>
-              </Link>
+            <div className={styles.topBarRight} aria-label="Workspace controls" role="group">
               <button
                 type="button"
                 className={styles.topBarBtn}
                 onClick={() => void loadBeaconTelemetry()}
+                aria-label="Beacon"
                 title="View Switch routing & Agent-Beacon cross-harness memory"
               >
                 <Sparkles size={14} aria-hidden="true" />
@@ -2250,16 +2211,18 @@ export default function Workspace() {
               <button
                 type="button"
                 className={styles.topBarBtn}
+                aria-label="Skills and MCP"
                 onClick={() => void loadConnectors(mcpAttached)}
               >
                 <Wrench size={14} aria-hidden="true" />
                 <span>Skills &amp; MCP</span>
               </button>
-              <ThemeToggleButton className={styles.topBarBtn} />
               {activeTurn && (
                 <button
                   type="button"
                   className={`${styles.topBarBtn} ${showArtifactPane ? styles.topBarBtnActive : ""}`}
+                  aria-label="Artifact"
+                  aria-pressed={showArtifactPane}
                   onClick={() => setArtifactOpen((open) => !open)}
                 >
                   <PanelRight size={14} aria-hidden="true" />
@@ -2297,8 +2260,7 @@ export default function Workspace() {
                     {getGreeting()}, {firstName}
                   </h1>
                   <p>
-                    Explore buyer friction, type <code>@</code> to load tools into chat, and save findings
-                    to your Vault.
+                    Ask a business question or describe your skills to discover an opportunity.
                   </p>
                 </div>
 
@@ -2329,7 +2291,7 @@ export default function Workspace() {
                         }))
                       }
                     >
-                      <span aria-hidden="true">👑</span>
+                      <BadgeCheck size={16} aria-hidden="true" />
                       <div>
                         <strong>
                           {userAuthority.founder_name || displayName} · {userAuthority.authority_title}
@@ -2351,7 +2313,7 @@ export default function Workspace() {
                     <Link href="/authority" className={styles.starterChip}>
                       <Sparkles size={15} aria-hidden="true" />
                       <div>
-                        <strong>Edit my Authority breakdown</strong>
+                        <strong>View Authority profile</strong>
                         <span>Update your background, skills &amp; intersections</span>
                       </div>
                     </Link>
@@ -2363,10 +2325,10 @@ export default function Workspace() {
                       className={styles.starterChip}
                       onClick={() => void openAuthorityGateLatest(userAuthority)}
                     >
-                      <span aria-hidden="true">👑</span>
+                      <BadgeCheck size={16} aria-hidden="true" />
                       <div>
-                        <strong>Answer Setup Questionnaire</strong>
-                        <span>Builds your Authority &amp; tailors the workspace to you</span>
+                        <strong>Set up founder profile</strong>
+                        <span>Save your background and skills for future runs</span>
                       </div>
                     </button>
                     {starterPresets.map((preset) => (
@@ -2413,7 +2375,7 @@ export default function Workspace() {
                       .filter((t): t is ToolSummary => Boolean(t?.requires_human_in_the_loop));
 
                     return (
-                      <div key={turn.id} style={{ display: "grid", gap: "18px" }}>
+                      <div key={turn.id} className={styles.turnGroup}>
                         {/* User Prompt Bubble */}
                         <div className={styles.userTurn}>
                           <div className={styles.userBubble}>
@@ -2423,30 +2385,33 @@ export default function Workspace() {
                               <span>{readable(turn.payload.category)}</span>
                             </div>
                             <p>{turn.userMessage ?? turn.payload.skills_text}</p>
-                            <div className={styles.userBubbleBio}>{turn.payload.bio}</div>
-                            <div className={styles.userTagRow}>
-                              <span className={styles.userTag}>
-                                {turn.payload.available_hours} h/wk
-                              </span>
-                              <span className={styles.userTag}>
-                                {currency.format(turn.payload.budget_usd)} budget
-                              </span>
-                              <span className={styles.userTag}>
-                                {turn.payload.time_horizon_months} mo horizon
-                              </span>
-                              <span className={styles.userTag}>
-                                {turn.mode === "agent"
-                                  ? "MCP Agent"
-                                  : turn.mode === "chat"
-                                    ? "Puter Chat"
-                                    : "Pipeline"}
-                              </span>
-                              {turn.selectedTools.map((toolName) => (
-                                <span key={toolName} className={styles.userTag}>
-                                  @{toolName}
+                            <details className={styles.userContext}>
+                              <summary>Run context</summary>
+                              {turn.payload.bio && <p className={styles.userBubbleBio}>{turn.payload.bio}</p>}
+                              <div className={styles.userTagRow}>
+                                <span className={styles.userTag}>
+                                  {turn.payload.available_hours} h/wk
                                 </span>
-                              ))}
-                            </div>
+                                <span className={styles.userTag}>
+                                  {currency.format(turn.payload.budget_usd)} budget
+                                </span>
+                                <span className={styles.userTag}>
+                                  {turn.payload.time_horizon_months} mo horizon
+                                </span>
+                                <span className={styles.userTag}>
+                                  {turn.mode === "agent"
+                                    ? "MCP Agent"
+                                    : turn.mode === "chat"
+                                      ? "Puter Chat"
+                                      : "Pipeline"}
+                                </span>
+                                {turn.selectedTools.map((toolName) => (
+                                  <span key={toolName} className={styles.userTag}>
+                                    @{toolName}
+                                  </span>
+                                ))}
+                              </div>
+                            </details>
                           </div>
                         </div>
 
@@ -2465,7 +2430,7 @@ export default function Workspace() {
                                     Human-in-the-Loop Approval Required Before Processing
                                   </strong>
                                 </div>
-                                <p style={{ fontSize: "0.87rem", color: "#523326" }}>
+                                <p style={{ fontSize: "0.87rem", color: "var(--muted)" }}>
                                   This request includes Human-in-the-Loop tool(s). Approve to execute the{" "}
                                   {turn.mode === "agent" ? "MCP ReAct Agent" : "13-Agent Pipeline"}, or decline to stop.
                                 </p>
@@ -2640,7 +2605,7 @@ export default function Workspace() {
                                         View memo
                                       </button>
                                     </div>
-                                    <p style={{ fontSize: "0.87rem", color: "#2f4e31" }}>
+                                    <p style={{ fontSize: "0.87rem", color: "var(--muted)" }}>
                                       <strong>First validation experiment:</strong>{" "}
                                       {pRes.founder_decision_memo.first_validation_experiment}
                                     </p>
@@ -2677,7 +2642,7 @@ export default function Workspace() {
                                           ))}
                                         </ul>
                                         {hitlToolsCatalog.length > 0 && (
-                                          <p style={{ fontSize: "0.8rem", color: "#6b4331" }}>
+                                          <p style={{ fontSize: "0.8rem", color: "var(--muted)" }}>
                                             <strong>HITL-gated tools:</strong>{" "}
                                             {hitlToolsCatalog.map((t) => `@${t.name}`).join(", ")}
                                           </p>
@@ -2807,7 +2772,7 @@ export default function Workspace() {
                                     <div className={styles.chatCalloutHeader}>
                                       <strong>
                                         <Sparkles size={16} aria-hidden="true" />
-                                        {generatedSalesScript.experiment_title ?? "Sales Script Artifact (@generate_sales_script)"}
+                                        {stripDecorativeEmoji(generatedSalesScript.experiment_title ?? "Sales Script Artifact (@generate_sales_script)")}
                                       </strong>
                                       <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                                         <Link
@@ -2815,29 +2780,28 @@ export default function Workspace() {
                                           className="button button-primary"
                                           style={{ minHeight: "30px", padding: "3px 10px", fontSize: "0.78rem" }}
                                         >
-                                          🎯 Refine in Sales Page Lab
+                                          Refine in Sales Page Lab
                                         </Link>
                                         <Link
                                           href="/customers"
                                           className="button button-outline"
                                           style={{ minHeight: "30px", padding: "3px 10px", fontSize: "0.78rem" }}
                                         >
-                                          💖 Serve Customers
+                                          Serve Customers
                                         </Link>
                                       </div>
                                     </div>
                                     <div style={{ fontSize: "0.79rem", color: "var(--muted)" }}>
-                                      <strong>Emoji Experiment:</strong> {generatedSalesScript.custom_emojis ?? "🎯 ⚡ 🛠️"} ·{" "}
                                       <strong>Channel:</strong> {generatedSalesScript.target_channel ?? "whatsapp"}
                                     </div>
                                     {generatedSalesScript.hook_variant_a && (
                                       <p style={{ fontSize: "0.82rem", margin: 0 }}>
-                                        <strong>Variant A:</strong> {generatedSalesScript.hook_variant_a}
+                                        <strong>Variant A:</strong> {stripDecorativeEmoji(generatedSalesScript.hook_variant_a)}
                                       </p>
                                     )}
                                     {generatedSalesScript.hook_variant_b && (
                                       <p style={{ fontSize: "0.82rem", margin: 0 }}>
-                                        <strong>Variant B:</strong> {generatedSalesScript.hook_variant_b}
+                                        <strong>Variant B:</strong> {stripDecorativeEmoji(generatedSalesScript.hook_variant_b)}
                                       </p>
                                     )}
                                     <pre
@@ -2847,13 +2811,13 @@ export default function Workspace() {
                                         fontSize: "0.83rem",
                                         lineHeight: 1.48,
                                         padding: "10px 12px",
-                                        borderRadius: "10px",
-                                        border: "1px solid var(--line)",
-                                        background: "var(--surface)",
+                                        borderRadius: "var(--workspace-control-radius)",
+                                        border: "1px solid var(--border)",
+                                        background: "var(--panel)",
                                         margin: 0,
                                       }}
                                     >
-                                      {generatedSalesScript.full_sales_script}
+                                      {stripDecorativeEmoji(generatedSalesScript.full_sales_script)}
                                     </pre>
                                   </div>
                                 )}
@@ -2987,12 +2951,12 @@ export default function Workspace() {
                                   >
                                     {isSaved ? (
                                       <>
-                                        <span aria-hidden="true">🎁</span>
+                                        <Archive size={16} aria-hidden="true" />
                                         <span>Saved to Vault</span>
                                       </>
                                     ) : (
                                       <>
-                                        <span aria-hidden="true">🎁</span>
+                                        <Archive size={16} aria-hidden="true" />
                                         <span>Save to Vault</span>
                                       </>
                                     )}
@@ -3002,17 +2966,17 @@ export default function Workspace() {
                                     className={isCustomerSaved ? styles.vaultBtnSaved : styles.vaultBtn}
                                     onClick={() => void saveTurnToCustomers(turn)}
                                   >
-                                    <ShinyHeart size={14} />
+                                    <HeartHandshake size={14} aria-hidden="true" />
                                     <span>{isCustomerSaved ? "Saved to Customers" : "Serve Customer"}</span>
                                   </button>
                                   {isSaved && (
                                     <Link href="/vault" className={styles.vaultInlineLink}>
-                                      🎁 Open Vault →
+                                      Open Vault →
                                     </Link>
                                   )}
                                   {isCustomerSaved && (
                                     <Link href="/customers" className={styles.vaultInlineLink}>
-                                      💖 Open Customers →
+                                      Open Customers →
                                     </Link>
                                   )}
                                 </div>
@@ -3116,179 +3080,108 @@ export default function Workspace() {
         )}
       </div>
 
-      {/* Skills & MCP Connectors Modal */}
       {connectorsOpen && (
-        <div
-          className={styles.modalBackdrop}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="connectors-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setConnectorsOpen(false);
-          }}
-        >
-          <div className={styles.modalCard}>
-            <div className={styles.modalHeader}>
-              <h2 id="connectors-title">Loaded SKILL.md Playbooks &amp; MCP Tools</h2>
+        <WorkspaceInspector title="Skills & MCP" onClose={() => setConnectorsOpen(false)}>
+          <div className={styles.inspectorToolbar}>
+            <p>{mcpAttached ? "Live MCP connected" : "Native registry"} ? {toolsList.length} tools</p>
+            {!mcpAttached && (
               <button
                 type="button"
-                className={styles.iconButton}
-                onClick={() => setConnectorsOpen(false)}
-                aria-label="Close skills and tools modal"
+                className="button button-outline"
+                disabled={connectorsBusy}
+                onClick={() => void loadConnectors(true)}
               >
-                <X size={16} />
+                Attach MCP server
               </button>
-            </div>
-            <div className={styles.modalBody}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
-                <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
-                  {skillsList.length} skills · {toolsList.length} tools ({hitlToolsCatalog.length} HITL ·{" "}
-                  {mcpAttached ? "with live MCP" : "native registry"})
-                </span>
-                {!mcpAttached && (
-                  <button
-                    type="button"
-                    className="button button-outline"
-                    style={{ minHeight: "32px", fontSize: "0.79rem" }}
-                    disabled={connectorsBusy}
-                    onClick={() => void loadConnectors(true)}
-                  >
-                    Attach live MCP server
-                  </button>
-                )}
-              </div>
-
-              {connectorsBusy ? (
-                <div className={styles.progress}>
-                  <LoaderCircle size={16} />
-                  <span>Inspecting skills and MCP registry...</span>
-                </div>
-              ) : (
-                <>
-                  <div style={{ display: "grid", gap: "8px" }}>
-                    <strong style={{ fontSize: "0.8rem", textTransform: "uppercase", color: "var(--muted)" }}>
-                      Skills (.agents/skills/*/SKILL.md)
-                    </strong>
-                    {skillsList.map((skill) => (
-                      <div key={skill.name} className={styles.connectorItem}>
-                        <div className={styles.connectorTop}>
-                          <strong>{skill.name}</strong>
-                          <span className={styles.connectorSource}>SKILL.md</span>
-                        </div>
-                        <p>{skill.description}</p>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div style={{ display: "grid", gap: "8px" }}>
-                    <strong style={{ fontSize: "0.8rem", textTransform: "uppercase", color: "var(--muted)" }}>
-                      Registered Tools (Type @ in chat to load)
-                    </strong>
-                    {toolsList.map((tool) => (
-                      <div key={`${tool.source}-${tool.name}`} className={styles.connectorItem}>
-                        <div className={styles.connectorTop}>
-                          <strong>@{tool.name}</strong>
-                          <div style={{ display: "flex", gap: "5px", alignItems: "center" }}>
-                            {tool.requires_human_in_the_loop && (
-                              <span className={styles.hitlBadge}>
-                                <ShieldAlert size={11} aria-hidden="true" />
-                                HITL
-                              </span>
-                            )}
-                            <span className={styles.connectorSource}>{tool.source}</span>
-                          </div>
-                        </div>
-                        <p>{tool.description}</p>
-                        {tool.requires_human_in_the_loop && tool.hitl_reason && (
-                          <p style={{ color: "#843d22", marginTop: "4px", fontSize: "0.77rem" }}>
-                            <strong>Human-in-the-Loop:</strong> {tool.hitl_reason}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
+            )}
           </div>
-        </div>
+          {connectorsBusy ? (
+            <p className={styles.progress} role="status"><LoaderCircle size={16} /> Loading skills and tools?</p>
+          ) : connectorsError ? (
+            <div className={styles.inspectorMessage} role="alert">
+              <p>Skills and tools couldn?t be loaded.</p>
+              <button className="button button-outline" type="button" onClick={() => void loadConnectors()}>Retry</button>
+            </div>
+          ) : (
+            <>
+              <details className={styles.inspectorSection}>
+                <summary>Skill playbooks ({skillsList.length})</summary>
+                {skillsList.length === 0 && <p>No skill playbooks were found.</p>}
+                <ul className={styles.inspectorList}>
+                  {skillsList.map((skill) => (
+                    <li key={skill.name} className={styles.connectorItem}>
+                      <strong>{skill.name}</strong>
+                      <p>{skill.description}</p>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+              <section className={styles.inspectorSection} aria-labelledby="registered-tools-title">
+                <h3 id="registered-tools-title">Tools</h3>
+                <p>Type @ in chat to select a tool.</p>
+                {toolsList.length === 0 && <p>No tools are registered.</p>}
+                <ul className={styles.inspectorList}>
+                  {toolsList.map((tool) => (
+                    <li key={tool.source + "-" + tool.name} className={styles.connectorItem}>
+                      <div className={styles.connectorTop}>
+                        <strong>@{tool.name}</strong>
+                        <span className={styles.connectorSource}>{tool.source}</span>
+                      </div>
+                      <p>{tool.description}</p>
+                      {tool.requires_human_in_the_loop && (
+                        <p><strong>Approval required.</strong> {tool.hitl_reason}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </>
+          )}
+        </WorkspaceInspector>
       )}
 
-      {/* Agent-Beacon Cross-Harness Telemetry & Memory Modal */}
       {beaconOpen && (
-        <div
-          className={styles.modalBackdrop}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="beacon-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setBeaconOpen(false);
-          }}
-        >
-          <div className={styles.modalCard}>
-            <div className={styles.modalHeader}>
-              <h2 id="beacon-title">Harness Router &amp; Agent-Beacon Telemetry</h2>
-              <button
-                type="button"
-                className={styles.iconButton}
-                onClick={() => setBeaconOpen(false)}
-                aria-label="Close telemetry modal"
-              >
-                <X size={16} />
-              </button>
+        <WorkspaceInspector title="Beacon" onClose={() => setBeaconOpen(false)}>
+          {beaconBusy ? (
+            <p className={styles.progress} role="status"><LoaderCircle size={16} /> Loading activity?</p>
+          ) : beaconError ? (
+            <div className={styles.inspectorMessage} role="alert">
+              <p>Beacon activity couldn?t be loaded.</p>
+              <button className="button button-outline" type="button" onClick={() => void loadBeaconTelemetry()}>Retry</button>
             </div>
-            <div className={styles.modalBody}>
-              {beaconBusy ? (
-                <div className={styles.progress}>
-                  <LoaderCircle size={16} />
-                  <span>Loading cross-harness telemetry &amp; distilled insights...</span>
-                </div>
-              ) : (
-                <>
-                  <div style={{ display: "grid", gap: "8px" }}>
-                    <strong style={{ fontSize: "0.8rem", textTransform: "uppercase", color: "var(--muted)" }}>
-                      Distilled Cross-Harness Insights ({beaconInsights.length})
-                    </strong>
-                    {beaconInsights.length === 0 ? (
-                      <p className={styles.recentsEmpty}>No Beacon insights recorded yet. Run any prompt to log telemetry.</p>
-                    ) : (
-                      beaconInsights.map((insight, idx) => (
-                        <div key={idx} className={styles.connectorItem}>
-                          <p>{insight}</p>
-                        </div>
-                      ))
-                    )}
-                  </div>
-
-                  <div style={{ display: "grid", gap: "8px" }}>
-                    <strong style={{ fontSize: "0.8rem", textTransform: "uppercase", color: "var(--muted)" }}>
-                      Recent UHP Harness Traces ({beaconEntries.length})
-                    </strong>
-                    {beaconEntries.map((entry) => (
-                      <div key={`${entry.session_id}-${entry.turn_id}-${entry.timestamp}`} className={styles.connectorItem}>
-                        <div className={styles.connectorTop}>
-                          <strong>
-                            {entry.harness} · {entry.intent}
-                          </strong>
-                          <span className={styles.connectorSource}>
-                            {entry.outcome_status} ({entry.latency_ms}ms)
-                          </span>
-                        </div>
-                        <p>{entry.distilled_pattern}</p>
-                        {entry.tools_invoked.length > 0 && (
-                          <p style={{ fontSize: "0.75rem", color: "var(--muted)", marginTop: "4px" }}>
-                            Tools: {entry.tools_invoked.map((t) => `@${t}`).join(", ")}
-                            {entry.hitl_decision ? ` · HITL: ${entry.hitl_decision}` : ""}
-                          </p>
-                        )}
+          ) : (
+            <>
+              <details className={styles.inspectorSection}>
+                <summary>Saved insights ({beaconInsights.length})</summary>
+                {beaconInsights.length === 0 && <p>No insights have been saved yet.</p>}
+                <ul className={styles.inspectorList}>
+                  {beaconInsights.map((insight, index) => (
+                    <li key={index} className={styles.connectorItem}><p>{insight}</p></li>
+                  ))}
+                </ul>
+              </details>
+              <section className={styles.inspectorSection} aria-labelledby="beacon-activity-title">
+                <h3 id="beacon-activity-title">Recent runs ({beaconEntries.length})</h3>
+                {beaconEntries.length === 0 && <p>Run a prompt in the workspace to see activity here.</p>}
+                <ul className={styles.inspectorList}>
+                  {beaconEntries.map((entry) => (
+                    <li key={entry.session_id + "-" + entry.turn_id + "-" + entry.timestamp} className={styles.connectorItem}>
+                      <div className={styles.connectorTop}>
+                        <strong>{entry.harness} ? {entry.intent}</strong>
+                        <span className={styles.connectorSource}>{entry.outcome_status} ? {entry.latency_ms} ms</span>
                       </div>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
+                      <p>{entry.distilled_pattern}</p>
+                      {entry.tools_invoked.length > 0 && (
+                        <p>Tools: {entry.tools_invoked.map((tool) => "@" + tool).join(", ")}</p>
+                      )}
+                      {entry.hitl_decision && <p>Approval: {entry.hitl_decision}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </>
+          )}
+        </WorkspaceInspector>
       )}
 
       {/* Initial Pre-Workspace Authority Setup Questionnaire (Written-First + Open MCQs) */}
@@ -3299,9 +3192,9 @@ export default function Workspace() {
           aria-modal="true"
           aria-labelledby="authority-gate-title"
         >
-          <div className={styles.modalCard} style={{ maxWidth: "580px" }}>
+          <div className={styles.modalCard}>
             <div className={styles.modalHeader}>
-              <h2 id="authority-gate-title">👑 Tell us about you before starting</h2>
+              <h2 id="authority-gate-title">Tell us about you before starting</h2>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 {authoritySaveState !== "idle" && (
                   <span
@@ -3334,18 +3227,18 @@ export default function Workspace() {
                 </button>
               </div>
             </div>
-            <div className={styles.modalBody} style={{ display: "grid", gap: "14px" }}>
+            <div className={styles.modalBody}>
               <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--muted)" }}>
-                Share what you know in your own words (whether you are a student, teacher, designer, or anything else).
-                This builds your Authority page and pre-fills your workspace.
+                Add your background, skills, and goals. Your answers personalize the workspace and save as you go.
               </p>
 
-              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+              <div className={styles.setupSteps} role="group" aria-label="Setup steps">
                 {HUMANIZED_AUTHORITY_MCQS.map((q, idx) => (
                   <button
                     key={q.id}
                     type="button"
                     className={`${styles.chipButton} ${authorityStepIdx === idx ? styles.chipButtonActive : ""}`}
+                    aria-current={authorityStepIdx === idx ? "step" : undefined}
                     onClick={() => setAuthorityStepIdx(idx)}
                   >
                     {idx + 1}. {q.pillar}
@@ -3359,7 +3252,7 @@ export default function Workspace() {
                 const customKey = `${q.id}_custom` as keyof AuthorityCustomInputs;
                 return (
                   <div style={{ display: "grid", gap: "10px" }}>
-                    <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "#9e3d28" }}>
+                    <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "var(--muted)" }}>
                       Question {authorityStepIdx + 1} of {HUMANIZED_AUTHORITY_MCQS.length} · {q.pillar}
                     </div>
                     <strong style={{ fontSize: "1rem" }}>{q.question}</strong>
@@ -3378,9 +3271,9 @@ export default function Workspace() {
                           style={{
                             width: "100%",
                             padding: "9px 11px",
-                            borderRadius: "10px",
-                            border: "1px solid var(--line)",
-                            background: "var(--surface)",
+                            borderRadius: "var(--workspace-control-radius)",
+                            border: "1px solid var(--border)",
+                            background: "var(--panel)",
                             color: "var(--text)",
                             font: "inherit",
                             fontSize: "0.86rem",
@@ -3403,9 +3296,9 @@ export default function Workspace() {
                           style={{
                             width: "100%",
                             padding: "9px 11px",
-                            borderRadius: "10px",
-                            border: "1px solid var(--line)",
-                            background: "var(--surface)",
+                            borderRadius: "var(--workspace-control-radius)",
+                            border: "1px solid var(--border)",
+                            background: "var(--panel)",
                             color: "var(--text)",
                             font: "inherit",
                             fontSize: "0.86rem",
@@ -3436,9 +3329,9 @@ export default function Workspace() {
                           style={{
                             width: "100%",
                             padding: "9px 11px",
-                            borderRadius: "10px",
-                            border: "1px solid var(--line)",
-                            background: "var(--surface)",
+                            borderRadius: "var(--workspace-control-radius)",
+                            border: "1px solid var(--border)",
+                            background: "var(--panel)",
                             color: "var(--text)",
                             font: "inherit",
                             fontSize: "0.86rem",
@@ -3462,9 +3355,9 @@ export default function Workspace() {
                             style={{
                               width: "100%",
                               padding: "9px 11px",
-                              borderRadius: "10px",
-                              border: "1px solid var(--line)",
-                              background: "var(--surface)",
+                              borderRadius: "var(--workspace-control-radius)",
+                              border: "1px solid var(--border)",
+                              background: "var(--panel)",
                               color: "var(--text)",
                               font: "inherit",
                               fontSize: "0.86rem",
@@ -3485,9 +3378,9 @@ export default function Workspace() {
                             style={{
                               width: "100%",
                               padding: "9px 11px",
-                              borderRadius: "10px",
-                              border: "1px solid var(--line)",
-                              background: "var(--surface)",
+                              borderRadius: "var(--workspace-control-radius)",
+                              border: "1px solid var(--border)",
+                              background: "var(--panel)",
                               color: "var(--text)",
                               font: "inherit",
                               fontSize: "0.86rem",
@@ -3507,9 +3400,9 @@ export default function Workspace() {
                           style={{
                             width: "100%",
                             padding: "9px 11px",
-                            borderRadius: "10px",
-                            border: "1px solid var(--line)",
-                            background: "var(--surface)",
+                            borderRadius: "var(--workspace-control-radius)",
+                            border: "1px solid var(--border)",
+                            background: "var(--panel)",
                             color: "var(--text)",
                             font: "inherit",
                             fontSize: "0.86rem",
@@ -3636,7 +3529,7 @@ export default function Workspace() {
                         }
                       }}
                     >
-                      {authoritySaving ? "Building..." : "👑 Build My Authority & Enter Workspace"}
+                      {authoritySaving ? "Building..." : "Build My Authority & Enter Workspace"}
                     </button>
                   )}
                 </div>

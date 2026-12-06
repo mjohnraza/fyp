@@ -1,5 +1,6 @@
 "use client";
 
+import { stripDecorativeEmoji } from "../../lib/display-text";
 import type { ChannelId } from "../../components/channel-icons";
 
 const LOCAL_KEY = "agentic-os:sales-lab:experiments";
@@ -18,18 +19,13 @@ export type EmojiPresetKey =
 export const EMOJI_PRESET_OPTIONS: Array<{
   key: EmojiPresetKey;
   label: string;
-  emojis: string;
   vibe: string;
 }> = [
-  { key: "pain_mirror", label: "🎯 Pain Mirror", emojis: "🎯 ⚡ 🛠️ 👉", vibe: "Direct symptom-first diagnostic" },
-  { key: "founder_story", label: "🚀 Founder Story", emojis: "🚀 💡 📦 🔗", vibe: "Builder note + asset reveal" },
-  { key: "social_proof", label: "📈 Outcome Proof", emojis: "📈 ✅ 💎 🔥", vibe: "Margin / metric proof hook" },
-  { key: "curiosity_spark", label: "🔍 Curiosity Spark", emojis: "🔍 💬 🧩 ✉️", vibe: "Zero-fluff peer question" },
-  { key: "heart_service", label: "💖 Serve & Gift", emojis: "💖 🎁 ⚙️ 🙌", vibe: "Warm gift-first relationship" },
-];
-
-export const CLICKABLE_SALES_EMOJIS = [
-  "🎯", "🚀", "💡", "⚡", "💖", "🎁", "🛠️", "📈", "✅", "💎", "🔥", "🔍", "💬", "🤝", "⚙️", "👉", "🔗", "✨", "🙌",
+  { key: "pain_mirror", label: "Pain Mirror", vibe: "Direct symptom-first diagnostic" },
+  { key: "founder_story", label: "Founder Story", vibe: "Builder note + asset reveal" },
+  { key: "social_proof", label: "Outcome Proof", vibe: "Margin / metric proof hook" },
+  { key: "curiosity_spark", label: "Curiosity Spark", vibe: "Zero-fluff peer question" },
+  { key: "heart_service", label: "Serve & Gift", vibe: "Warm gift-first relationship" },
 ];
 
 export interface SalesExperimentRecord {
@@ -116,7 +112,19 @@ export async function generateSalesScriptDraft(input: {
   if (!res.ok) {
     throw new Error(`Sales script generation failed (${res.status})`);
   }
-  return (await res.json()) as Omit<SalesExperimentRecord, "experiment_id">;
+  const draft = (await res.json()) as Omit<SalesExperimentRecord, "experiment_id">;
+  return {
+    ...draft,
+    custom_emojis: "",
+    experiment_title: stripDecorativeEmoji(draft.experiment_title),
+    hook_variant_a: stripDecorativeEmoji(draft.hook_variant_a),
+    hook_variant_b: stripDecorativeEmoji(draft.hook_variant_b),
+    full_sales_script: stripDecorativeEmoji(draft.full_sales_script),
+    call_to_action: stripDecorativeEmoji(draft.call_to_action),
+    objection_handlers: Object.fromEntries(
+      Object.entries(draft.objection_handlers).map(([key, reply]) => [key, stripDecorativeEmoji(reply)]),
+    ),
+  };
 }
 
 export async function saveSalesExperimentEverywhere(

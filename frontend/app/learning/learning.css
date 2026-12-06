@@ -30,9 +30,9 @@
 .learning-map {
   margin: 0;
   padding: clamp(17px, 3.5vw, 38px);
-  border: 1px solid #ead8d0;
+  border: 1px solid var(--workspace-line);
   border-radius: 15px;
-  background: radial-gradient(ellipse at 90% 115%, #f4c5b4, transparent 72%), #fbf0eb;
+  background: var(--workspace-subtle);
 }
 .learning-map figcaption { display: grid; gap: 3px; margin-bottom: 14px; }
 .learning-map figcaption strong { font-size: 20px; font-weight: 600; letter-spacing: -.035em; }
@@ -55,7 +55,7 @@
 .learning-map li:nth-child(3) { --narrowing: 24%; }
 .learning-map li:nth-child(4) { --narrowing: 36%; }
 .learning-map li:nth-child(5) { --narrowing: 45%; }
-.lesson-chapters { border-block: 1px solid var(--border); background: #f5efec; }
+.lesson-chapters { border-block: 1px solid var(--border); background: var(--workspace-subtle); }
 .lesson-chapters .shell { display: flex; gap: 6px 20px; flex-wrap: wrap; padding-block: 6px; }
 .lesson-chapters a { display: inline-flex; align-items: center; min-height: 38px; font-size: var(--text-control); }
 .lesson-chapters a:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -102,7 +102,7 @@
 .lesson-market { padding: 15px; border: 1px solid var(--border); background: var(--panel); border-radius: 12px; }
 .lesson-market h3 { margin: 0 0 9px; font-size: 18px; }
 .lesson-market ul { padding-left: 17px; list-style: disc; }
-.lesson-section blockquote { margin-top: 15px; padding: 15px; border-left: 3px solid #b66f65; background: #fbede6; border-radius: 0 9px 9px 0; }
+.lesson-section blockquote { margin-top: 15px; padding: 15px; border-left: 3px solid #b66f65; background: var(--workspace-subtle); border-radius: 0 9px 9px 0; }
 .lesson-note { font-size: var(--text-control); }
 
 .learning-subfolders {
@@ -152,7 +152,7 @@
 
 .learning-subfolder-card.is-active {
   border-color: #86404c;
-  background: #fdf2ec;
+  background: var(--workspace-subtle);
   box-shadow: 0 2px 8px #5c282e12;
 }
 
@@ -182,7 +182,6 @@
   .lesson-needs { grid-template-columns: 1fr; }
 }
 
-/* Hoverable highlight + dark mode for learning modules */
 .learning-subfolder-card,
 .learning-map li,
 .lesson-chapters a {
@@ -204,50 +203,4 @@
 .lesson-chapters a:hover {
   transform: translateY(-1.5px);
   color: #9e3d28;
-}
-
-html[data-theme="dark"] .learning-subfolders,
-html[data-theme="dark"] .lesson-chapters {
-  background: #171413;
-  border-color: #2f2623;
-}
-
-html[data-theme="dark"] .learning-subfolder-card,
-html[data-theme="dark"] .learning-map,
-html[data-theme="dark"] .learning-map li {
-  background: #1e1918;
-  border-color: #362c28;
-  color: #f3ebe7;
-}
-
-html[data-theme="dark"] .learning-subfolder-card:hover,
-html[data-theme="dark"] .learning-subfolder-card.is-active,
-html[data-theme="dark"] .learning-map li:hover {
-  background: #2c211e;
-  border-color: #d97b62;
-}
-
-html[data-theme="dark"] .learning-hero,
-html[data-theme="dark"] .lesson-layout {
-  background: #121010;
-  color: #f3ebe7;
-}
-
-html[data-theme="dark"] .study-timer,
-html[data-theme="dark"] .lesson-section .need,
-html[data-theme="dark"] .lesson-market {
-  background: #1c1817;
-  border-color: #362c28;
-  color: #f3ebe7;
-}
-
-html[data-theme="dark"] .need-num {
-  background: #332521;
-  color: #f5b3a0;
-}
-
-html[data-theme="dark"] .lesson-section blockquote {
-  background: #261b18;
-  border-left-color: #e27860;
-  color: #f0e4df;
 }

@@ -205,44 +205,44 @@ export function buildDeterministicFallbackReply(params: {
 
   if (isGreetingText(userMessage)) {
     return (
-      `👋 Hey ${name}! Awesome to connect — let's turn your skills into something customers happily pay for!\n\n` +
-      `🚀 Drop your technical skills (e.g., \`python, fastapi, n8n, docker\`), ask me any business question, or type \`@\` to run tools like \`@generate_image\`.\n\n` +
-      `💬 **What annoying daily headache would you love to solve for buyers first?**`
+      `Hey ${name}! Awesome to connect — let's turn your skills into something customers happily pay for!\n\n` +
+      `Drop your technical skills (e.g., \`python, fastapi, n8n, docker\`), ask me any business question, or type \`@\` to run tools like \`@generate_image\`.\n\n` +
+      `**What annoying daily headache would you love to solve for buyers first?**`
     );
   }
 
   if (isGeneralBusinessQuestion(userMessage) && !pipelineResult?.decomposition?.contradictions?.length && !agentResult) {
     const base =
-      `👋 Great question, ${name}! At its core, a **business** is simply a repeatable system that relieves a real, painful customer headache faster and more reliably than they can fix it themselves — so they happily pay for the outcome. 💡`;
+      `Great question, ${name}! At its core, a **business** is simply a repeatable system that relieves a real, painful customer headache faster and more reliably than they can fix it themselves — so they happily pay for the outcome.`;
     if (includeRootCause) {
       return (
         `${base}\n\n` +
-        `- ⚠️ **Buyer Symptoms:** Teams lose hours on repetitive manual work, missed handoffs, or messy spreadsheets — and feel stuck paying expensive agency retainers.\n` +
-        `- 🔍 **Root Cause of the Problem:** Most freelancers sell raw hours instead of packaging a repeatable, self-running solution that eliminates the buyer's friction end-to-end.\n` +
-        `- 🎯 **Your Move:** Turn your engineering skills into a done-for-you productized asset with clear results, not hourly billing!\n\n` +
-        `💬 Want me to map your exact skills into a 3-tier productized offer right now?`
+        `- **Buyer Symptoms:** Teams lose hours on repetitive manual work, missed handoffs, or messy spreadsheets — and feel stuck paying expensive agency retainers.\n` +
+        `- **Root Cause of the Problem:** Most freelancers sell raw hours instead of packaging a repeatable, self-running solution that eliminates the buyer's friction end-to-end.\n` +
+        `- **Your Move:** Turn your engineering skills into a done-for-you productized asset with clear results, not hourly billing!\n\n` +
+        `Want me to map your exact skills into a 3-tier productized offer right now?`
       );
     }
-    return `${base}\n\n💬 Share the skills you enjoy building with, and let's find a buyer pain point worth solving!`;
+    return `${base}\n\nShare the skills you enjoy building with, and let's find a buyer pain point worth solving!`;
   }
 
   if (pipelineResult) {
     const parts: string[] = [];
     if (pipelineResult.scorecard) {
       parts.push(
-        `🎯 Great news, ${name}! **${pipelineResult.scorecard.opportunity_name}** scored **${pipelineResult.scorecard.composite_score.toFixed(1)}/100** in *${readableCat}* — buyers here have an urgent, repeatable need you can turn into an asset! 🚀`
+        `Great news, ${name}! **${pipelineResult.scorecard.opportunity_name}** scored **${pipelineResult.scorecard.composite_score.toFixed(1)}/100** in *${readableCat}* — buyers here have an urgent, repeatable need you can turn into an asset!`
       );
     }
     if (pipelineResult.value_diagnosis) {
       if (includeRootCause) {
         parts.push(
-          `🩺 **Buyer Reality Check:**\n` +
-            `- ⚠️ **Buyer Symptoms:** Decision-makers hesitate because setting up and maintaining new tools feels risky, slow, and overwhelming for their team.\n` +
-            `- 🔍 **Root Cause (${pipelineResult.value_diagnosis.bottleneck_dimension.toLowerCase().replaceAll("_", " ")}):** Buyers don't want more DIY setup work — ${pipelineResult.value_diagnosis.remediation_recommendation}`
+          `**Buyer Reality Check:**\n` +
+            `- **Buyer Symptoms:** Decision-makers hesitate because setting up and maintaining new tools feels risky, slow, and overwhelming for their team.\n` +
+            `- **Root Cause (${pipelineResult.value_diagnosis.bottleneck_dimension.toLowerCase().replaceAll("_", " ")}):** Buyers don't want more DIY setup work — ${pipelineResult.value_diagnosis.remediation_recommendation}`
         );
       } else {
         parts.push(
-          `💡 **Key Buyer Unlock:** ${pipelineResult.value_diagnosis.remediation_recommendation}`
+          `**Key Buyer Unlock:** ${pipelineResult.value_diagnosis.remediation_recommendation}`
         );
       }
     }
@@ -250,20 +250,20 @@ export function buildDeterministicFallbackReply(params: {
       const core = pipelineResult.product_suite.core_offer;
       const back = pipelineResult.product_suite.backend_asset;
       parts.push(
-        `📦 **Your Offer in Plain Buyer Terms:** Lead with **${core.title}** ($${core.price_point_usd}) so buyers get fast peace-of-mind in ${core.target_delivery_hours}h without hiring a full team — then keep their systems healthy with **${back.title}** ($${back.price_point_usd}${back.is_recurring ? "/mo" : ""}).`
+        `**Your Offer in Plain Buyer Terms:** Lead with **${core.title}** ($${core.price_point_usd}) so buyers get fast peace-of-mind in ${core.target_delivery_hours}h without hiring a full team — then keep their systems healthy with **${back.title}** ($${back.price_point_usd}${back.is_recurring ? "/mo" : ""}).`
       );
     }
     if (pipelineResult.founder_decision_memo) {
       parts.push(
-        `✅ **Next Step:** ${pipelineResult.founder_decision_memo.first_validation_experiment}\n\n💬 Want to generate a concept visual for this offer using \`@generate_image\`?`
+        `**Next Step:** ${pipelineResult.founder_decision_memo.first_validation_experiment}\n\nWant to generate a concept visual for this offer using \`@generate_image\`?`
       );
     }
     if (parts.length === 0 && pipelineResult.decomposition?.contradictions?.length) {
       const issues = pipelineResult.decomposition.contradictions
-        .map((c) => `- ⚠️ **${c.dimension}:** ${c.issue} → 💡 ${c.suggested_correction}`)
+        .map((c) => `- **${c.dimension}:** ${c.issue} → ${c.suggested_correction}`)
         .join("\n");
       parts.push(
-        `🤔 Quick heads up, ${name} — I couldn't match your message to a verified skill stack yet:\n\n${issues}\n\n🚀 Try sharing 3–4 tools you build with (like \`python, fastapi, n8n\`), or ask me anything directly!`
+        `Quick heads up, ${name} — I couldn't match your message to a verified skill stack yet:\n\n${issues}\n\nTry sharing 3–4 tools you build with (like \`python, fastapi, n8n\`), or ask me anything directly!`
       );
     }
     if (parts.length > 0) {
@@ -280,11 +280,11 @@ export function buildDeterministicFallbackReply(params: {
     if (chain?.ordered_obstacles?.length) {
       const top = chain.ordered_obstacles.slice(0, 3);
       lines.push(
-        `🔍 Here's what buyers in **${readableCat}** are actually struggling with (in their own words):\n` +
+        `Here's what buyers in **${readableCat}** are actually struggling with (in their own words):\n` +
           top
             .map(
               (obs) =>
-                `- ⚠️ **${obs.label}** (${obs.severity ?? "-"}/10 urgency): ${obs.description ?? ""}`
+                `- **${obs.label}** (${obs.severity ?? "-"}/10 urgency): ${obs.description ?? ""}`
             )
             .join("\n")
       );
@@ -295,30 +295,30 @@ export function buildDeterministicFallbackReply(params: {
       | undefined;
     if (suite?.core_offer) {
       lines.push(
-        `📦 **Productized Cure:** Instead of selling hours, give buyers **${suite.core_offer.title}** ($${suite.core_offer.price_point_usd}) paired with recurring **${suite.backend_asset?.title ?? "Managed Retainer"}**.`
+        `**Productized Cure:** Instead of selling hours, give buyers **${suite.core_offer.title}** ($${suite.core_offer.price_point_usd}) paired with recurring **${suite.backend_asset?.title ?? "Managed Retainer"}**.`
       );
     }
 
     const img = out.generate_image as { offer_title?: string; offer_tagline?: string } | undefined;
     if (img?.offer_title) {
       lines.push(
-        `🎨 **Offer Visual Ready:** Created **${img.offer_title}** — *${img.offer_tagline ?? ""}* 🚀`
+        `**Offer Visual Ready:** Created **${img.offer_title}** — *${img.offer_tagline ?? ""}*`
       );
     }
 
     if (lines.length === 0) {
-      lines.push(`✅ ${agentResult.final_summary}`);
+      lines.push(agentResult.final_summary);
     }
     return lines.join("\n\n");
   }
 
   if (assistantPreamble && assistantPreamble.trim()) {
-    return `👋 ${assistantPreamble.trim()}`;
+    return assistantPreamble.trim();
   }
 
   return (
-    `👋 Hey ${name}! I'm tuned into **${readableCat}** and ready to brainstorm.\n\n` +
-    `💬 Ask me a question, share your stack (\`python, fastapi, docker\`), or type \`@\` to load tools like \`@generate_image\`!`
+    `Hey ${name}! I'm tuned into **${readableCat}** and ready to brainstorm.\n\n` +
+    `Ask me a question, share your stack (\`python, fastapi, docker\`), or type \`@\` to load tools like \`@generate_image\`!`
   );
 }
 
@@ -435,7 +435,7 @@ export async function generateConversationalReply(params: {
   const systemLines = [
     "You are the Agentic Entrepreneur OS conversational co-founder assistant.",
     "STYLE & TONE (MANDATORY):",
-    "- Be a warm, engaging conversationalist — always use natural friendly emojis (e.g., 👋 🎯 💡 ⚠️ 🔍 📦 🚀 ✅) cleanly throughout your response.",
+    "- Be a warm, engaging conversationalist — use plain text without emojis.",
     "- ALWAYS speak in the BUYER'S everyday language: translate technical tools (APIs, ETL, webhooks, Docker) into business outcomes buyers actually care about (saving hours, zero lost leads, clean revenue, peace of mind).",
     "- Answer the user's actual message directly first (even if it's a greeting or general question like 'what is business').",
     "- Power 4 Ownership Mindset: NEVER suggest raw hourly billing. Frame skills as compounding productized assets (Lead Magnet -> Core Offer -> Recurring Asset).",
@@ -443,7 +443,7 @@ export async function generateConversationalReply(params: {
 
   if (includeRootCause) {
     systemLines.push(
-      "- SYMPTOMS & ROOT CAUSE (ENABLED): Whenever discussing a business problem, offer, or buyer obstacle, clearly highlight:\n  * ⚠️ Buyer Symptoms (what pain/frustration they feel daily)\n  * 🔍 Root Cause of the Problem (why current solutions fail underneath)\n  * 💡 Productized Asset Cure (in buyer language)"
+      "- SYMPTOMS & ROOT CAUSE (ENABLED): Whenever discussing a business problem, offer, or buyer obstacle, clearly highlight:\n  * Buyer Symptoms (what pain/frustration they feel daily)\n  * Root Cause of the Problem (why current solutions fail underneath)\n  * Productized Asset Cure (in buyer language)"
     );
   }
 
