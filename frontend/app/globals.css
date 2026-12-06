@@ -178,7 +178,7 @@ h1, .section h2, .decision h2 { line-height: 1.02; letter-spacing: -.06em; }
   backdrop-filter: blur(12px);
 }
 .nav-actions { display: flex; gap: 8px; margin-left: auto; }
-.site-header .button { min-height: 34px; padding: 5px 11px; font-size: var(--text-caption); }
+.site-header .button { min-height: 34px; padding: 5px 11px; font-size: var(--text-caption); white-space: nowrap; }
 @media (min-width: 801px) {
   .landing .site-header[data-compact="true"] .nav-links { gap: clamp(6px, 1.2vw, 16px); }
 }

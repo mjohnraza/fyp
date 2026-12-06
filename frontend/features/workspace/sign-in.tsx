@@ -93,7 +93,6 @@ export default function SignIn({ register, busy, error, options, onSubmit, onMod
             {options?.google
               ? <a className={styles.provider} href="/api/v1/auth/oauth2/google/login"><span className={styles.googleMark} aria-hidden="true">G</span>Continue with Google</a>
               : <button className={styles.provider} type="button" disabled title={options ? "Google sign-in hasn't been configured." : "Checking Google sign-in availability."}><span className={styles.googleMark} aria-hidden="true">G</span>Continue with Google</button>}
-            {options?.sandbox && <a className={styles.provider} href="/api/v1/auth/oauth2/sandbox/login">Try demo sign-in</a>}
           </motion.div>
 
           <motion.div className={styles.separator} layout={layout} transition={layoutTransition} data-auth-motion><span>or use email</span></motion.div>

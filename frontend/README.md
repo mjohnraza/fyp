@@ -23,8 +23,6 @@ npm.cmd run dev
 
 Open http://localhost:3000 and create an account in the workspace. The local SQLite database is created at `.data/auth.sqlite3` relative to the backend working directory. Set `AGENTIC_OS_AUTH_DB` to an absolute path on persistent local storage when deploying. Accounts and active browser sessions survive backend restarts when the database file is retained.
 
-For a local demo, set `$env:AGENTIC_OS_DEMO_AUTH = "1"` in the FastAPI terminal before starting the server. This enables the demo sign-in button and the seeded founder login `ahmed@nu.edu.pk` with password `founder123`. Leave the flag off on hosted environments.
-
 ## Configuration
 
 Next.js forwards `/api/v1/*` to FastAPI at `http://127.0.0.1:8000`. The public learning module at `/learning` runs in Next.js. Copy `.env.example` to `.env.local` to use a different backend. Set `SITE_URL` to the public origin before building for deployment. The workspace is marked `noindex`.

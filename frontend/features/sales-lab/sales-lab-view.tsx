@@ -6,6 +6,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
+  ChevronRight,
   Copy,
   Download,
   HeartHandshake,
@@ -43,10 +45,18 @@ import {
 } from "./sales-lab-store";
 import styles from "./sales-lab.module.css";
 
+const CLEAN_STYLE_LABELS: Record<string, string> = {
+  pain_mirror: "🎯 Problem First",
+  founder_story: "🚀 Builder Note",
+  social_proof: "📈 Real Results",
+  curiosity_spark: "🔍 Quick Question",
+  heart_service: "💖 Helpful Gift",
+};
+
 function createEmptyExperiment(): SalesExperimentRecord {
   return {
     experiment_id: "",
-    experiment_title: "🎯 Workflow Asset Kit · WhatsApp Script",
+    experiment_title: "🎯 Workflow Help · WhatsApp Message",
     customer_id: "",
     customer_name: "",
     company: "",
@@ -55,19 +65,19 @@ function createEmptyExperiment(): SalesExperimentRecord {
     emoji_preset: "pain_mirror",
     custom_emojis: "🎯 ⚡ 🛠️ 👉",
     active_variant: "A",
-    hook_variant_a: "🎯 Quick question: still losing hours every week to manual handoffs and fragile syncs?",
-    hook_variant_b: "🛠️ We packaged a reusable automation asset so teams fix silent sync failures once ⚡ — zero hourly retainers.",
+    hook_variant_a: "🎯 Quick question: still spending hours fixing manual syncs by hand?",
+    hook_variant_b: "🛠️ Built a ready-to-use setup that fixes failed syncs automatically ⚡ — no messy upkeep.",
     full_sales_script:
-      "Hey there! 🎯\n\nSaw how frustrating brittle ops handoffs get when manual CSV patches start piling up ⚡.\n\nI turned the fix into a reusable compounding asset kit 🛠️ — you keep the system rather than paying for ongoing manual hours.\n\n👉 Want a 5-minute preview tailored to your current workflow?",
-    call_to_action: "👉 Reply 'ASSET' and I'll share the starter audit kit.",
+      "Hey there! 🎯\n\nSaw how frustrating manual handoffs get when messy tasks start piling up ⚡.\n\nI put together a ready-to-run fix 🛠️ so your team saves hours every week without hiring extra help.\n\n👉 Want a quick 2-minute preview made for your workflow?",
+    call_to_action: "👉 Reply 'YES' and I'll send the starter preview.",
     objection_handlers: {
-      price: "🛠️ Start with the free 5-minute starter diagnostic kit first — adopt the core asset only when ROI is clear.",
-      diy: "🎯 Your team can absolutely build internally; this kit skips weeks of schema & retry-queue edge cases.",
-      timing: "⚡ Zero migration downtime — validate against a read-only workflow snapshot in 10 minutes.",
+      price: "🛠️ Start with the free 5-minute starter check first — only upgrade if it clearly pays for itself.",
+      diy: "🎯 Your team can build it internally too; this kit just skips weeks of trial and error.",
+      timing: "⚡ Takes zero downtime — test it alongside your current setup in 10 minutes.",
     },
-    asset_positioning: "Compounding Digital Asset (Power 4): packaged audit + self-serve automation playbook.",
-    channel_fit_note: "Lead with the customer's exact pain phrase in line 1 and close with a zero-pressure yes/no question.",
-    recommended_tone: "Direct, conversational 3-beat voice-note energy (< 95 words)",
+    asset_positioning: "Ready-to-use product setup tailored to your customer's workflow.",
+    channel_fit_note: "Keep line 1 personal and finish with an easy yes/no question.",
+    recommended_tone: "Friendly & direct (< 90 words)",
     skills_used: ["Python", "FastAPI", "n8n"],
   };
 }
@@ -91,6 +101,21 @@ export default function SalesLabView() {
   const [isSaving, setIsSaving] = useState(false);
   const [notice, setNotice] = useState<string>("");
   const [copied, setCopied] = useState(false);
+
+  // Toggleable steps (keep UI clean and calm on load)
+  const [openSteps, setOpenSteps] = useState({
+    step1: true,
+    step2: false,
+    step3: false,
+    step4: true,
+  });
+  const [showRepliesToggle, setShowRepliesToggle] = useState(false);
+  const [showChannelsToggle, setShowChannelsToggle] = useState(false);
+  const [showSavedToggle, setShowSavedToggle] = useState(false);
+
+  function toggleStep(stepKey: keyof typeof openSteps) {
+    setOpenSteps((prev) => ({ ...prev, [stepKey]: !prev[stepKey] }));
+  }
 
   useEffect(() => {
     setIntegrations(loadLocalIntegrations());
@@ -178,7 +203,7 @@ export default function SalesLabView() {
         ? prev.full_sales_script
         : `${emoji} ${prev.full_sales_script}`,
     }));
-    setNotice(`Swapped primary experiment emoji to ${emoji} — regenerate or tweak copy anytime.`);
+    setNotice(`Lead emoji updated to ${emoji}.`);
   }
 
   function switchVariant(variant: "A" | "B") {
@@ -194,12 +219,12 @@ export default function SalesLabView() {
     }));
   }
 
-  async function handleGenerateFromTool() {
+  async function handleGenerateMessage() {
     setIsGenerating(true);
     setNotice("");
     try {
       const generated = await generateSalesScriptDraft({
-        founder_name: "Ahmed",
+        founder_name: "Founder",
         customer_id: selectedCustomerId || undefined,
         customer_name: draft.customer_name,
         company: draft.company,
@@ -218,9 +243,10 @@ export default function SalesLabView() {
         experiment_id: draft.experiment_id,
         active_variant: "A",
       });
-      setNotice("Generated fresh @generate_sales_script artifact grounded in buyer symptoms & Power 4 asset framing.");
+      setOpenSteps((prev) => ({ ...prev, step4: true }));
+      setNotice("Fresh message generated! Pick Opening A or B, tweak any line, or send to a customer.");
     } catch {
-      setNotice("Backend generator unreachable — check API connection or polish inline.");
+      setNotice("Could not reach generator right now — edit directly or try again in a moment.");
     } finally {
       setIsGenerating(false);
     }
@@ -228,7 +254,7 @@ export default function SalesLabView() {
 
   async function handlePolishWithPuterAi() {
     if (!window.puter?.ai?.chat) {
-      setNotice("Puter.js AI runtime isn't active in this tab right now — edit directly or use @generate_sales_script.");
+      setNotice("Live AI polish is not active in this browser session — edit the message directly below.");
       return;
     }
     setIsAiPolishing(true);
@@ -236,12 +262,11 @@ export default function SalesLabView() {
     try {
       const chName = CHANNELS_META.find((m) => m.id === draft.target_channel)?.name ?? draft.target_channel;
       const prompt = [
-        `Refine this ${chName} sales outreach script using the emoji palette: ${draft.custom_emojis}.`,
-        `Target buyer: ${draft.customer_name || "Founder/Ops Lead"} (${draft.company || "Team"}).`,
-        `Pain point: ${painPoint || "Operational friction"}. Root cause: ${rootCause || "Manual brittle workflow"}.`,
-        `Asset offer (NO hourly billing, Power 4 compounding asset only): ${solutionOffer || draft.asset_positioning}.`,
-        `Keep the script crisp, warm, human, under 120 words, and preserve expressive emojis.`,
-        `\nCurrent draft:\n${draft.full_sales_script}`,
+        `Rewrite this ${chName} outreach message in warm, plain everyday language using emojis: ${draft.custom_emojis}.`,
+        `Reader: ${draft.customer_name || "Customer"} (${draft.company || "Team"}).`,
+        `Problem: ${painPoint || "Manual repetitive busywork"}. Offer: ${solutionOffer || draft.asset_positioning}.`,
+        `Keep it under 110 words, friendly, zero hype.`,
+        `\nDraft:\n${draft.full_sales_script}`,
       ].join("\n");
 
       const res = await window.puter.ai.chat(prompt, { temperature: 0.55 });
@@ -255,10 +280,10 @@ export default function SalesLabView() {
       }
       if (text.trim()) {
         setDraft((prev) => ({ ...prev, full_sales_script: text.trim() }));
-        setNotice("Polished script copy with live Puter.js AI using your chosen emoji palette.");
+        setNotice("Message polished with AI.");
       }
     } catch {
-      setNotice("Puter.js rewrite could not complete — kept your current Sales Lab draft.");
+      setNotice("AI polish failed — kept your current draft.");
     } finally {
       setIsAiPolishing(false);
     }
@@ -269,7 +294,7 @@ export default function SalesLabView() {
     try {
       const saved = await saveSalesExperimentEverywhere({
         experiment_id: draft.experiment_id || undefined,
-        experiment_title: draft.experiment_title || `${draft.custom_emojis.split(" ")[0] || "🎯"} Sales Script`,
+        experiment_title: draft.experiment_title || `${draft.custom_emojis.split(" ")[0] || "🎯"} Sales Message`,
         customer_id: selectedCustomerId || null,
         customer_name: draft.customer_name,
         company: draft.company,
@@ -291,7 +316,7 @@ export default function SalesLabView() {
       });
       setDraft(saved);
       setExperiments((prev) => [saved, ...prev.filter((e) => e.experiment_id !== saved.experiment_id)]);
-      setNotice("Saved Sales Script Artifact & Emoji Experiment to SQLite + Vault-ready storage.");
+      setNotice("Saved message draft!");
       return saved;
     } finally {
       setIsSaving(false);
@@ -307,17 +332,17 @@ export default function SalesLabView() {
       title: draft.experiment_title,
       mode: "agent",
       category: draft.category,
-      founderName: "Ahmed",
-      bio: "Sales Page Lab Script & Emoji Experiment",
+      founderName: "Founder",
+      bio: "Sales Page Lab Message",
       skillsText,
       status: "COMPLETED",
       summary: `${draft.hook_variant_a}\n\n${draft.full_sales_script}`,
-      llmReply: `### ${draft.experiment_title}\n\n**Target Channel:** ${draft.target_channel} · **Emojis:** ${draft.custom_emojis}\n\n**Variant A:** ${draft.hook_variant_a}\n**Variant B:** ${draft.hook_variant_b}\n\n---\n\n${draft.full_sales_script}\n\n**CTA:** ${draft.call_to_action}`,
-      llmModel: "@generate_sales_script",
+      llmReply: `### ${draft.experiment_title}\n\n${draft.full_sales_script}\n\n**Next step:** ${draft.call_to_action}`,
+      llmModel: "Sales Page Lab",
       notes: draft.asset_positioning,
       loadedTools: ["generate_sales_script"],
     });
-    setNotice("Saved Sales Script Artifact to your 🎁 Opportunity Vault!");
+    setNotice("Saved to 🎁 Vault!");
   }
 
   async function handleConnectToServeCustomer() {
@@ -327,7 +352,7 @@ export default function SalesLabView() {
     if (selectedCustomerId) {
       const existing = customers.find((c) => c.customer_id === selectedCustomerId);
       if (existing) {
-        const noteEntry = `[Sales Page Lab · ${savedExp.target_channel}] ${savedExp.custom_emojis} Active Variant ${savedExp.active_variant}:\n${savedExp.full_sales_script}`;
+        const noteEntry = `[Sales Message · ${savedExp.target_channel}] ${savedExp.custom_emojis}\n${savedExp.full_sales_script}`;
         const updatedCust = await syncCustomerToServer({
           ...existing,
           solution_offer: solutionOffer || existing.solution_offer || savedExp.asset_positioning,
@@ -340,17 +365,17 @@ export default function SalesLabView() {
     } else {
       const createdCust = await syncCustomerToServer({
         customer_id: `cust-${Date.now()}`,
-        customer_name: draft.customer_name.trim() || "Target Buyer",
+        customer_name: draft.customer_name.trim() || "Target Customer",
         company: draft.company.trim(),
         role: "",
         contact: "",
         category: draft.category,
-        pain_point: painPoint.trim() || "Recurring operational bottleneck slowing down delivery",
+        pain_point: painPoint.trim() || "Spending too much time on manual tasks",
         symptoms: symptoms.trim(),
         root_cause: rootCause.trim(),
         solution_offer: solutionOffer.trim() || savedExp.asset_positioning,
         status: "Serving Asset",
-        notes: `[Sales Page Lab · ${savedExp.target_channel}]\n${savedExp.full_sales_script}`,
+        notes: `[Sales Message · ${savedExp.target_channel}]\n${savedExp.full_sales_script}`,
       });
       setCustomers((prev) => [createdCust, ...prev]);
       targetCustId = createdCust.customer_id;
@@ -386,40 +411,25 @@ export default function SalesLabView() {
     const md = [
       `# ${draft.experiment_title}`,
       ``,
-      `- **Customer:** ${draft.customer_name || "Target Buyer"}${draft.company ? ` (${draft.company})` : ""}`,
-      `- **Channel:** ${draft.target_channel}`,
-      `- **Emoji Experiment:** ${draft.custom_emojis} (${draft.emoji_preset})`,
-      `- **Tone:** ${draft.recommended_tone}`,
+      `Customer: ${draft.customer_name || "Customer"}${draft.company ? ` (${draft.company})` : ""}`,
+      `Channel: ${draft.target_channel} | Emojis: ${draft.custom_emojis}`,
       ``,
-      `## Hook Variants (A/B)`,
-      `- **Variant A:** ${draft.hook_variant_a}`,
-      `- **Variant B:** ${draft.hook_variant_b}`,
-      ``,
-      `## Sales Script`,
       draft.full_sales_script,
       ``,
-      `## Call to Action`,
       draft.call_to_action,
-      ``,
-      `## Objection Handlers`,
-      `- **Price:** ${draft.objection_handlers.price || ""}`,
-      `- **DIY:** ${draft.objection_handlers.diy || ""}`,
-      `- **Timing:** ${draft.objection_handlers.timing || ""}`,
-      ``,
-      `## Power-4 Compounding Asset Positioning`,
-      draft.asset_positioning,
     ].join("\n");
 
     const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${(draft.customer_name || "sales-script").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.md`;
+    a.download = `${(draft.customer_name || "sales-message").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.md`;
     a.click();
     URL.revokeObjectURL(url);
   }
 
   const enabledChannelsCount = integrations.filter((i) => i.enabled).length;
+  const activeChannelName = CHANNELS_META.find((m) => m.id === draft.target_channel)?.name ?? "WhatsApp";
 
   return (
     <div className={styles.page}>
@@ -454,22 +464,21 @@ export default function SalesLabView() {
           <div className={styles.headerTop}>
             <div>
               <span className={styles.kicker}>
-                <span aria-hidden="true">🎯</span> Sales Page Lab · Connected Growth Studio
+                <span aria-hidden="true">🎯</span> Sales Page Lab
               </span>
-              <h1>Refine Your Sales Emoji Experiment &amp; Script</h1>
+              <h1>Write Your Sales Message 🎯</h1>
               <p>
-                Run <code>@generate_sales_script</code> grounded in customer symptoms and Power-4 compounding assets,
-                experiment with A/B emoji hooks, send directly into <strong>Serve Your Customers</strong>, and dispatch
-                via active <strong>Integrations</strong>.
+                Pick who you&apos;re helping, choose the channel &amp; emojis, write a friendly message, and send it
+                straight to <strong>Serve Your Customers</strong>.
               </p>
             </div>
             <div className={styles.stats}>
               <div className={styles.statPill}>
-                <small>Saved scripts</small>
+                <small>Saved</small>
                 <strong>{experiments.length}</strong>
               </div>
               <div className={styles.statPill}>
-                <small>Customers linked</small>
+                <small>Customers</small>
                 <strong>{customers.length}</strong>
               </div>
               <div className={styles.statPill}>
@@ -479,232 +488,315 @@ export default function SalesLabView() {
             </div>
           </div>
 
-          <div className={styles.workflowRibbon} aria-label="Connected workflow">
-            <Link href="/app" className={styles.stepCard}>
+          <div className={styles.stepBar} aria-label="Toggle steps">
+            <button
+              type="button"
+              className={`${styles.stepToggleBtn} ${openSteps.step1 ? styles.stepToggleBtnOpen : ""}`}
+              onClick={() => toggleStep("step1")}
+            >
               <span className={styles.stepNum}>1</span>
               <span className={styles.stepText}>
-                <strong>Founder Workspace</strong>
-                <small>Run @generate_sales_script</small>
+                <strong>Who &amp; Channel</strong>
+                <small>{draft.customer_name || "Any buyer"} · {activeChannelName}</small>
               </span>
-            </Link>
-            <div className={`${styles.stepCard} ${styles.stepCardActive}`}>
+              {openSteps.step1 ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.stepToggleBtn} ${openSteps.step2 ? styles.stepToggleBtnOpen : ""}`}
+              onClick={() => toggleStep("step2")}
+            >
               <span className={styles.stepNum}>2</span>
               <span className={styles.stepText}>
-                <strong>🎯 Sales Page Lab</strong>
-                <small>Emoji A/B + script artifact</small>
+                <strong>Problem &amp; Offer</strong>
+                <small>{painPoint ? painPoint.slice(0, 24) : "Optional details"}</small>
               </span>
-            </div>
-            <Link href="/customers" className={styles.stepCard}>
+              {openSteps.step2 ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.stepToggleBtn} ${openSteps.step3 ? styles.stepToggleBtnOpen : ""}`}
+              onClick={() => toggleStep("step3")}
+            >
               <span className={styles.stepNum}>3</span>
               <span className={styles.stepText}>
-                <strong>💖 Serve Your Customers</strong>
-                <small>Attach script &amp; offer stage</small>
+                <strong>Style &amp; Emojis</strong>
+                <small>{draft.custom_emojis}</small>
               </span>
-            </Link>
-            <Link href="/integrations" className={styles.stepCard}>
+              {openSteps.step3 ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.stepToggleBtn} ${openSteps.step4 ? styles.stepToggleBtnOpen : ""}`}
+              onClick={() => toggleStep("step4")}
+            >
               <span className={styles.stepNum}>4</span>
               <span className={styles.stepText}>
-                <strong>🔌 Integrations</strong>
-                <small>7 channels ON/OFF &amp; dispatch</small>
+                <strong>Message &amp; Send</strong>
+                <small>Option {draft.active_variant} ready</small>
               </span>
-            </Link>
+              {openSteps.step4 ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+            </button>
           </div>
         </header>
 
         <section className={styles.studioGrid}>
-          {/* Left Column: Customer Context + Sales Emoji Experiment */}
-          <div className={styles.panel}>
-            <div className={styles.panelHeader}>
-              <h2>
-                <Sparkles size={17} aria-hidden="true" />
-                <span>1. Emoji Experiment &amp; Buyer Inputs</span>
-              </h2>
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="sales-customer-select">Load Customer from Serve Your Customers</label>
-              <select
-                id="sales-customer-select"
-                className={styles.select}
-                value={selectedCustomerId}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  setSelectedCustomerId(id);
-                  const found = customers.find((c) => c.customer_id === id);
-                  if (found) applyCustomerProfile(found);
-                }}
+          {/* Left Column: Steps 1, 2, 3 Toggle Cards */}
+          <div className={styles.stackCol}>
+            {/* Step 1: Who & Channel */}
+            <div className={styles.stepCard}>
+              <button
+                type="button"
+                className={styles.stepCardHeader}
+                aria-expanded={openSteps.step1}
+                onClick={() => toggleStep("step1")}
               >
-                <option value="">Custom buyer / New customer script</option>
-                {customers.map((c) => (
-                  <option key={c.customer_id} value={c.customer_id}>
-                    {c.customer_name}{c.company ? ` — ${c.company}` : ""} ({c.status})
-                  </option>
-                ))}
-              </select>
-            </div>
+                <span className={styles.stepCardLeft}>
+                  <span className={styles.stepNum}>1</span>
+                  <span className={styles.stepCardTitle}>
+                    <strong>Who are you reaching out to?</strong>
+                    <span>Select a customer and their messaging channel</span>
+                  </span>
+                </span>
+                <span className={styles.stepCardRight}>
+                  <span className={styles.stepSummaryPill}>{activeChannelName}</span>
+                  {openSteps.step1 ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                </span>
+              </button>
 
-            <div className={styles.fieldRow}>
-              <div className={styles.field}>
-                <label htmlFor="sales-buyer-name">Customer / Persona Name</label>
-                <input
-                  id="sales-buyer-name"
-                  className={styles.input}
-                  value={draft.customer_name}
-                  onChange={(e) => setDraft({ ...draft, customer_name: e.target.value })}
-                  placeholder="e.g. Ayesha Khan"
-                />
-              </div>
-              <div className={styles.field}>
-                <label htmlFor="sales-company">Company</label>
-                <input
-                  id="sales-company"
-                  className={styles.input}
-                  value={draft.company}
-                  onChange={(e) => setDraft({ ...draft, company: e.target.value })}
-                  placeholder="e.g. CareFlow Clinics"
-                />
-              </div>
-            </div>
-
-            <div className={styles.field}>
-              <label>Target Integration Channel</label>
-              <div className={styles.channelGrid}>
-                {CHANNELS_META.map((ch) => {
-                  const setting = integrations.find((i) => i.channel === ch.id);
-                  const isOn = Boolean(setting?.enabled);
-                  const isSelected = draft.target_channel === ch.id;
-                  return (
-                    <button
-                      key={ch.id}
-                      type="button"
-                      className={`${styles.channelBtn} ${isSelected ? styles.channelBtnActive : ""}`}
-                      onClick={() => setDraft({ ...draft, target_channel: ch.id })}
+              {openSteps.step1 && (
+                <div className={styles.stepBody}>
+                  <div className={styles.field}>
+                    <label htmlFor="sales-customer-select">Customer Profile</label>
+                    <select
+                      id="sales-customer-select"
+                      className={styles.select}
+                      value={selectedCustomerId}
+                      onChange={(e) => {
+                        const id = e.target.value;
+                        setSelectedCustomerId(id);
+                        const found = customers.find((c) => c.customer_id === id);
+                        if (found) applyCustomerProfile(found);
+                      }}
                     >
-                      <ChannelSymbol channel={ch.id} size={16} />
-                      <span>{ch.name}</span>
-                      <span className={isOn ? styles.dotOn : styles.dotOff} title={isOn ? "Integration ON" : "Integration OFF"} />
-                    </button>
-                  );
-                })}
-              </div>
+                      <option value="">New / Custom buyer</option>
+                      {customers.map((c) => (
+                        <option key={c.customer_id} value={c.customer_id}>
+                          {c.customer_name}{c.company ? ` — ${c.company}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className={styles.fieldRow}>
+                    <div className={styles.field}>
+                      <label htmlFor="sales-buyer-name">Buyer Name</label>
+                      <input
+                        id="sales-buyer-name"
+                        className={styles.input}
+                        value={draft.customer_name}
+                        onChange={(e) => setDraft({ ...draft, customer_name: e.target.value })}
+                        placeholder="e.g. Ayesha"
+                      />
+                    </div>
+                    <div className={styles.field}>
+                      <label htmlFor="sales-company">Company</label>
+                      <input
+                        id="sales-company"
+                        className={styles.input}
+                        value={draft.company}
+                        onChange={(e) => setDraft({ ...draft, company: e.target.value })}
+                        placeholder="e.g. CareFlow"
+                      />
+                    </div>
+                  </div>
+
+                  <div className={styles.field}>
+                    <label>Channel</label>
+                    <div className={styles.channelGrid}>
+                      {CHANNELS_META.map((ch) => {
+                        const isOn = Boolean(integrations.find((i) => i.channel === ch.id)?.enabled);
+                        const isSelected = draft.target_channel === ch.id;
+                        return (
+                          <button
+                            key={ch.id}
+                            type="button"
+                            className={`${styles.channelBtn} ${isSelected ? styles.channelBtnActive : ""}`}
+                            onClick={() => setDraft({ ...draft, target_channel: ch.id })}
+                          >
+                            <ChannelSymbol channel={ch.id} size={15} />
+                            <span>{ch.name}</span>
+                            <span className={isOn ? styles.dotOn : styles.dotOff} />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div className={styles.field}>
-              <label>Sales Emoji Experiment Preset</label>
-              <div className={styles.presetGrid}>
-                {EMOJI_PRESET_OPTIONS.map((preset) => {
-                  const active = draft.emoji_preset === preset.key;
-                  return (
-                    <button
-                      key={preset.key}
-                      type="button"
-                      className={`${styles.presetBtn} ${active ? styles.presetBtnActive : ""}`}
-                      onClick={() =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          emoji_preset: preset.key,
-                          custom_emojis: preset.emojis,
-                        }))
-                      }
-                    >
-                      <strong>{preset.label}</strong>
-                      <small>{preset.emojis} · {preset.vibe}</small>
-                    </button>
-                  );
-                })}
-              </div>
+            {/* Step 2: Buyer Problem & Offer */}
+            <div className={styles.stepCard}>
+              <button
+                type="button"
+                className={styles.stepCardHeader}
+                aria-expanded={openSteps.step2}
+                onClick={() => toggleStep("step2")}
+              >
+                <span className={styles.stepCardLeft}>
+                  <span className={styles.stepNum}>2</span>
+                  <span className={styles.stepCardTitle}>
+                    <strong>Problem &amp; What You Offer</strong>
+                    <span>Optional context to personalize your script</span>
+                  </span>
+                </span>
+                <span className={styles.stepCardRight}>
+                  <span className={styles.stepSummaryPill}>
+                    {painPoint ? "Added" : "Optional"}
+                  </span>
+                  {openSteps.step2 ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                </span>
+              </button>
+
+              {openSteps.step2 && (
+                <div className={styles.stepBody}>
+                  <div className={styles.field}>
+                    <label htmlFor="sales-pain">Main Problem They Face</label>
+                    <textarea
+                      id="sales-pain"
+                      className={styles.textarea}
+                      value={painPoint}
+                      onChange={(e) => setPainPoint(e.target.value)}
+                      placeholder="What slows them down every week?"
+                    />
+                  </div>
+                  <div className={styles.fieldRow}>
+                    <div className={styles.field}>
+                      <label htmlFor="sales-symptoms">Daily Frustrations</label>
+                      <input
+                        id="sales-symptoms"
+                        className={styles.input}
+                        value={symptoms}
+                        onChange={(e) => setSymptoms(e.target.value)}
+                        placeholder="Manual spreadsheets, late follow-ups..."
+                      />
+                    </div>
+                    <div className={styles.field}>
+                      <label htmlFor="sales-root">Why It Happens</label>
+                      <input
+                        id="sales-root"
+                        className={styles.input}
+                        value={rootCause}
+                        onChange={(e) => setRootCause(e.target.value)}
+                        placeholder="No automated alerts or sync check..."
+                      />
+                    </div>
+                  </div>
+                  <div className={styles.fieldRow}>
+                    <div className={styles.field}>
+                      <label htmlFor="sales-offer">Your Solution</label>
+                      <input
+                        id="sales-offer"
+                        className={styles.input}
+                        value={solutionOffer}
+                        onChange={(e) => setSolutionOffer(e.target.value)}
+                        placeholder="Automated sync setup kit"
+                      />
+                    </div>
+                    <div className={styles.field}>
+                      <label htmlFor="sales-skills">Your Skills</label>
+                      <input
+                        id="sales-skills"
+                        className={styles.input}
+                        value={skillsText}
+                        onChange={(e) => setSkillsText(e.target.value)}
+                        placeholder="python, fastapi, n8n"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div className={styles.field}>
-              <label htmlFor="sales-custom-emojis">Click Emoji to Refine Experiment Strip ({draft.custom_emojis})</label>
-              <div className={styles.emojiPalette}>
-                {CLICKABLE_SALES_EMOJIS.map((em) => (
-                  <button
-                    key={em}
-                    type="button"
-                    className={styles.emojiChip}
-                    onClick={() => appendEmojiToExperiment(em)}
-                    title={`Use ${em} as lead sales experiment emoji`}
-                  >
-                    {em}
-                  </button>
-                ))}
-              </div>
-              <input
-                id="sales-custom-emojis"
-                className={styles.input}
-                value={draft.custom_emojis}
-                onChange={(e) => setDraft({ ...draft, custom_emojis: e.target.value })}
-                placeholder="🎯 ⚡ 🛠️ 👉"
-              />
-            </div>
+            {/* Step 3: Style & Emojis */}
+            <div className={styles.stepCard}>
+              <button
+                type="button"
+                className={styles.stepCardHeader}
+                aria-expanded={openSteps.step3}
+                onClick={() => toggleStep("step3")}
+              >
+                <span className={styles.stepCardLeft}>
+                  <span className={styles.stepNum}>3</span>
+                  <span className={styles.stepCardTitle}>
+                    <strong>Tone &amp; Emojis</strong>
+                    <span>Pick a style and tap any emoji to use it</span>
+                  </span>
+                </span>
+                <span className={styles.stepCardRight}>
+                  <span className={styles.stepSummaryPill}>{draft.custom_emojis}</span>
+                  {openSteps.step3 ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                </span>
+              </button>
 
-            <div className={styles.field}>
-              <label htmlFor="sales-pain">Core Buyer Pain Point</label>
-              <textarea
-                id="sales-pain"
-                className={styles.textarea}
-                value={painPoint}
-                onChange={(e) => setPainPoint(e.target.value)}
-                placeholder="What frustrating problem costs them hours or revenue?"
-              />
-            </div>
+              {openSteps.step3 && (
+                <div className={styles.stepBody}>
+                  <div className={styles.presetGrid}>
+                    {EMOJI_PRESET_OPTIONS.map((preset) => {
+                      const active = draft.emoji_preset === preset.key;
+                      return (
+                        <button
+                          key={preset.key}
+                          type="button"
+                          className={`${styles.presetBtn} ${active ? styles.presetBtnActive : ""}`}
+                          onClick={() =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              emoji_preset: preset.key,
+                              custom_emojis: preset.emojis,
+                            }))
+                          }
+                        >
+                          <strong>{CLEAN_STYLE_LABELS[preset.key] ?? preset.label}</strong>
+                          <small>{preset.emojis}</small>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-            <div className={styles.fieldRow}>
-              <div className={styles.field}>
-                <label htmlFor="sales-symptoms">Observable Symptoms</label>
-                <input
-                  id="sales-symptoms"
-                  className={styles.input}
-                  value={symptoms}
-                  onChange={(e) => setSymptoms(e.target.value)}
-                  placeholder="Manual CSV reconciliation, dropped leads..."
-                />
-              </div>
-              <div className={styles.field}>
-                <label htmlFor="sales-root">Underlying Root Cause</label>
-                <input
-                  id="sales-root"
-                  className={styles.input}
-                  value={rootCause}
-                  onChange={(e) => setRootCause(e.target.value)}
-                  placeholder="No idempotent retry queue or guardrails..."
-                />
-              </div>
-            </div>
-
-            <div className={styles.fieldRow}>
-              <div className={styles.field}>
-                <label htmlFor="sales-offer">Compounding Digital Asset</label>
-                <input
-                  id="sales-offer"
-                  className={styles.input}
-                  value={solutionOffer}
-                  onChange={(e) => setSolutionOffer(e.target.value)}
-                  placeholder="Self-Healing Sync Kit (Power 4 asset)"
-                />
-              </div>
-              <div className={styles.field}>
-                <label htmlFor="sales-skills">Founder Skills</label>
-                <input
-                  id="sales-skills"
-                  className={styles.input}
-                  value={skillsText}
-                  onChange={(e) => setSkillsText(e.target.value)}
-                  placeholder="python, fastapi, n8n"
-                />
-              </div>
+                  <div className={styles.field}>
+                    <label>Tap an Emoji ({draft.custom_emojis})</label>
+                    <div className={styles.emojiPalette}>
+                      {CLICKABLE_SALES_EMOJIS.map((em) => (
+                        <button
+                          key={em}
+                          type="button"
+                          className={styles.emojiChip}
+                          onClick={() => appendEmojiToExperiment(em)}
+                          title={`Use ${em}`}
+                        >
+                          {em}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className={styles.actionsRow}>
               <button
                 type="button"
                 className={styles.primaryBtn}
-                onClick={() => void handleGenerateFromTool()}
+                onClick={() => void handleGenerateMessage()}
                 disabled={isGenerating}
               >
                 <Wand2 size={15} aria-hidden="true" />
-                <span>{isGenerating ? "Generating..." : "Generate via @generate_sales_script"}</span>
+                <span>{isGenerating ? "Writing..." : "Generate Message ✨"}</span>
               </button>
               <button
                 type="button"
@@ -713,220 +805,277 @@ export default function SalesLabView() {
                 disabled={isAiPolishing}
               >
                 <Sparkles size={14} aria-hidden="true" />
-                <span>{isAiPolishing ? "Polishing..." : "Polish with Puter AI"}</span>
+                <span>{isAiPolishing ? "Polishing..." : "AI Polish"}</span>
               </button>
             </div>
           </div>
 
-          {/* Right Column: Generated Sales Script Artifact + Customer & Integration Connection */}
-          <div className={styles.panel}>
-            <div className={styles.panelHeader}>
-              <h2>
-                <span aria-hidden="true">📄</span>
-                <span>2. Sales Script Artifact &amp; Flow Actions</span>
-              </h2>
-              <div className={styles.actionsRow}>
-                <button type="button" className={styles.softBtn} onClick={() => void copyScript()}>
-                  {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                  <span>{copied ? "Copied" : "Copy"}</span>
-                </button>
-                <button type="button" className={styles.softBtn} onClick={downloadScriptMarkdown}>
-                  <Download size={14} aria-hidden="true" />
-                  <span>Export .md</span>
-                </button>
-              </div>
-            </div>
+          {/* Right Column: Step 4 Message & Send */}
+          <div className={styles.stepCard}>
+            <button
+              type="button"
+              className={styles.stepCardHeader}
+              aria-expanded={openSteps.step4}
+              onClick={() => toggleStep("step4")}
+            >
+              <span className={styles.stepCardLeft}>
+                <span className={styles.stepNum}>4</span>
+                <span className={styles.stepCardTitle}>
+                  <strong>Your Message &amp; Send</strong>
+                  <span>Choose opening line, edit copy, and send</span>
+                </span>
+              </span>
+              <span className={styles.stepCardRight}>
+                <span className={styles.stepSummaryPill}>Option {draft.active_variant}</span>
+                {openSteps.step4 ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+              </span>
+            </button>
 
-            {notice && <div className={styles.notice}>{notice}</div>}
+            {openSteps.step4 && (
+              <div className={styles.stepBody}>
+                {notice && <div className={styles.notice}>{notice}</div>}
 
-            <div className={styles.field}>
-              <label htmlFor="sales-exp-title">Experiment Artifact Title</label>
-              <input
-                id="sales-exp-title"
-                className={styles.input}
-                value={draft.experiment_title}
-                onChange={(e) => setDraft({ ...draft, experiment_title: e.target.value })}
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label>Emoji A/B Hook Experiment (Click to Swap Opening Hook)</label>
-              <div className={styles.abGrid}>
-                <button
-                  type="button"
-                  className={`${styles.variantCard} ${draft.active_variant === "A" ? styles.variantCardActive : ""}`}
-                  onClick={() => switchVariant("A")}
-                >
-                  <span className={styles.variantTag}>Variant A · Pain Mirror Hook {draft.active_variant === "A" ? "✓ Active" : ""}</span>
-                  <p>{draft.hook_variant_a}</p>
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.variantCard} ${draft.active_variant === "B" ? styles.variantCardActive : ""}`}
-                  onClick={() => switchVariant("B")}
-                >
-                  <span className={styles.variantTag}>Variant B · Asset Outcome Hook {draft.active_variant === "B" ? "✓ Active" : ""}</span>
-                  <p>{draft.hook_variant_b}</p>
-                </button>
-              </div>
-            </div>
-
-            <div className={styles.assetCallout}>
-              <strong>Power-4 Asset Framing:</strong> {draft.asset_positioning}
-              {draft.channel_fit_note && (
-                <div style={{ marginTop: 4 }}>
-                  <strong>{CHANNELS_META.find((c) => c.id === draft.target_channel)?.name} Fit:</strong>{" "}
-                  {draft.channel_fit_note} ({draft.recommended_tone})
+                <div className={styles.fieldRow}>
+                  <div className={styles.field}>
+                    <label htmlFor="sales-exp-title">Title</label>
+                    <input
+                      id="sales-exp-title"
+                      className={styles.input}
+                      value={draft.experiment_title}
+                      onChange={(e) => setDraft({ ...draft, experiment_title: e.target.value })}
+                    />
+                  </div>
+                  <div className={styles.field} style={{ alignContent: "end" }}>
+                    <div className={styles.actionsRow} style={{ justifyContent: "flex-end" }}>
+                      <button type="button" className={styles.softBtn} onClick={() => void copyScript()}>
+                        {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                        <span>{copied ? "Copied" : "Copy"}</span>
+                      </button>
+                      <button type="button" className={styles.softBtn} onClick={downloadScriptMarkdown}>
+                        <Download size={14} aria-hidden="true" />
+                        <span>Save .md</span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              )}
-            </div>
 
-            <div className={styles.field}>
-              <label htmlFor="sales-script-editor">Sales Script Copy (Editable)</label>
-              <textarea
-                id="sales-script-editor"
-                className={`${styles.textarea} ${styles.scriptEditor}`}
-                value={draft.full_sales_script}
-                onChange={(e) => setDraft({ ...draft, full_sales_script: e.target.value })}
-              />
-            </div>
-
-            <div className={styles.field}>
-              <label htmlFor="sales-cta">Call to Action</label>
-              <input
-                id="sales-cta"
-                className={styles.input}
-                value={draft.call_to_action}
-                onChange={(e) => setDraft({ ...draft, call_to_action: e.target.value })}
-              />
-            </div>
-
-            <div className={styles.objectionsGrid}>
-              <div className={styles.objectionBox}>
-                <strong>Price / Retainer</strong>
-                <p>{draft.objection_handlers.price || "Offer starter audit kit first."}</p>
-              </div>
-              <div className={styles.objectionBox}>
-                <strong>DIY In-House</strong>
-                <p>{draft.objection_handlers.diy || "Give tested guardrails upfront."}</p>
-              </div>
-              <div className={styles.objectionBox}>
-                <strong>Timing / Risk</strong>
-                <p>{draft.objection_handlers.timing || "Validate on read-only snapshot first."}</p>
-              </div>
-            </div>
-
-            <div className={styles.actionsRow}>
-              <button
-                type="button"
-                className={styles.primaryBtn}
-                onClick={() => void handleConnectToServeCustomer()}
-                disabled={isSaving}
-              >
-                <HeartHandshake size={15} aria-hidden="true" />
-                <span>{isSaving ? "Linking..." : "Apply to Customer & Open Serve Your Customers"}</span>
-                <ArrowRight size={14} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={styles.softBtn}
-                onClick={() => void handleSaveExperiment()}
-                disabled={isSaving}
-              >
-                <span>Save Experiment</span>
-              </button>
-              <button type="button" className={styles.softBtn} onClick={handleSaveToVault}>
-                <span aria-hidden="true">🎁</span>
-                <span>Save to Vault</span>
-              </button>
-            </div>
-
-            <div className={styles.field} style={{ paddingTop: 6, borderTop: "1px dashed #e5cfc3" }}>
-              <label>3. Connected Integrations Strip (Toggle Channel ON/OFF Before Sending)</label>
-              <div className={styles.channelGrid}>
-                {CHANNELS_META.map((ch) => {
-                  const setting = integrations.find((i) => i.channel === ch.id);
-                  const isOn = Boolean(setting?.enabled);
-                  return (
+                <div className={styles.field}>
+                  <label>Opening Line (Pick A or B)</label>
+                  <div className={styles.hookToggleRow}>
                     <button
-                      key={ch.id}
                       type="button"
-                      className={`${styles.channelBtn} ${isOn ? styles.channelBtnActive : ""}`}
-                      onClick={() => void toggleIntegrationInline(ch.id)}
-                      title={`Toggle ${ch.name} (${isOn ? "ON" : "OFF"})`}
+                      className={`${styles.variantCard} ${draft.active_variant === "A" ? styles.variantCardActive : ""}`}
+                      onClick={() => switchVariant("A")}
                     >
-                      <ChannelSymbol channel={ch.id} size={15} />
-                      <span>{ch.name}</span>
-                      <strong>{isOn ? "ON" : "OFF"}</strong>
+                      <span className={styles.variantTag}>Option A · Problem Focus {draft.active_variant === "A" ? "✓" : ""}</span>
+                      <p>{draft.hook_variant_a}</p>
                     </button>
-                  );
-                })}
-                <Link href="/integrations" className={styles.softBtn}>
-                  <PlugZap size={14} aria-hidden="true" />
-                  <span>Manage All</span>
-                </Link>
+                    <button
+                      type="button"
+                      className={`${styles.variantCard} ${draft.active_variant === "B" ? styles.variantCardActive : ""}`}
+                      onClick={() => switchVariant("B")}
+                    >
+                      <span className={styles.variantTag}>Option B · Solution Focus {draft.active_variant === "B" ? "✓" : ""}</span>
+                      <p>{draft.hook_variant_b}</p>
+                    </button>
+                  </div>
+                </div>
+
+                <div className={styles.field}>
+                  <label htmlFor="sales-script-editor">Message</label>
+                  <textarea
+                    id="sales-script-editor"
+                    className={`${styles.textarea} ${styles.scriptEditor}`}
+                    value={draft.full_sales_script}
+                    onChange={(e) => setDraft({ ...draft, full_sales_script: e.target.value })}
+                  />
+                </div>
+
+                <div className={styles.field}>
+                  <label htmlFor="sales-cta">Closing Question</label>
+                  <input
+                    id="sales-cta"
+                    className={styles.input}
+                    value={draft.call_to_action}
+                    onChange={(e) => setDraft({ ...draft, call_to_action: e.target.value })}
+                  />
+                </div>
+
+                {/* Collapsible Reply Ideas */}
+                <div className={styles.subToggleBox}>
+                  <button
+                    type="button"
+                    className={styles.subToggleBtn}
+                    onClick={() => setShowRepliesToggle((v) => !v)}
+                    aria-expanded={showRepliesToggle}
+                  >
+                    <span>💬 Quick Reply Ideas (If they hesitate)</span>
+                    {showRepliesToggle ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                  </button>
+                  {showRepliesToggle && (
+                    <div className={styles.subToggleBody}>
+                      <div className={styles.objectionsGrid}>
+                        <div className={styles.objectionBox}>
+                          <strong>Price</strong>
+                          <p>{draft.objection_handlers.price || "Offer the free check first."}</p>
+                        </div>
+                        <div className={styles.objectionBox}>
+                          <strong>DIY</strong>
+                          <p>{draft.objection_handlers.diy || "Share the starter guide upfront."}</p>
+                        </div>
+                        <div className={styles.objectionBox}>
+                          <strong>Busy right now</strong>
+                          <p>{draft.objection_handlers.timing || "Takes 10 minutes with zero disruption."}</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Collapsible Channels Toggle */}
+                <div className={styles.subToggleBox}>
+                  <button
+                    type="button"
+                    className={styles.subToggleBtn}
+                    onClick={() => setShowChannelsToggle((v) => !v)}
+                    aria-expanded={showChannelsToggle}
+                  >
+                    <span>🔌 Turn Outreach Channels ON / OFF ({enabledChannelsCount} / {CHANNELS_META.length})</span>
+                    {showChannelsToggle ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                  </button>
+                  {showChannelsToggle && (
+                    <div className={styles.subToggleBody}>
+                      <div className={styles.channelGrid}>
+                        {CHANNELS_META.map((ch) => {
+                          const isOn = Boolean(integrations.find((i) => i.channel === ch.id)?.enabled);
+                          return (
+                            <button
+                              key={ch.id}
+                              type="button"
+                              className={`${styles.channelBtn} ${isOn ? styles.channelBtnActive : ""}`}
+                              onClick={() => void toggleIntegrationInline(ch.id)}
+                            >
+                              <ChannelSymbol channel={ch.id} size={14} />
+                              <span>{ch.name}</span>
+                              <strong>{isOn ? "ON" : "OFF"}</strong>
+                            </button>
+                          );
+                        })}
+                        <Link href="/integrations" className={styles.softBtn}>
+                          <PlugZap size={13} aria-hidden="true" />
+                          <span>All Settings</span>
+                        </Link>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className={styles.actionsRow} style={{ paddingTop: 4 }}>
+                  <button
+                    type="button"
+                    className={styles.primaryBtn}
+                    onClick={() => void handleConnectToServeCustomer()}
+                    disabled={isSaving}
+                  >
+                    <HeartHandshake size={15} aria-hidden="true" />
+                    <span>{isSaving ? "Saving..." : "Send to Customer"}</span>
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.softBtn}
+                    onClick={() => void handleSaveExperiment()}
+                    disabled={isSaving}
+                  >
+                    <span>Save Draft</span>
+                  </button>
+                  <button type="button" className={styles.softBtn} onClick={handleSaveToVault}>
+                    <span aria-hidden="true">🎁</span>
+                    <span>Save to Vault</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </section>
 
         <section className={styles.savedSection}>
-          <div className={styles.panelHeader}>
-            <h2>Saved Sales Script Artifacts &amp; Emoji Experiments ({experiments.length})</h2>
+          <div className={styles.stepCard}>
+            <button
+              type="button"
+              className={styles.stepCardHeader}
+              aria-expanded={showSavedToggle}
+              onClick={() => setShowSavedToggle((v) => !v)}
+            >
+              <span className={styles.stepCardLeft}>
+                <span aria-hidden="true">📚</span>
+                <span className={styles.stepCardTitle}>
+                  <strong>Saved Messages ({experiments.length})</strong>
+                  <span>Toggle to browse or reload any saved draft</span>
+                </span>
+              </span>
+              <span className={styles.stepCardRight}>
+                <span>{showSavedToggle ? "Hide" : "Show"}</span>
+                {showSavedToggle ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+              </span>
+            </button>
+
+            {showSavedToggle && (
+              <div className={styles.stepBody}>
+                {experiments.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: "0.88rem" }}>
+                    No saved messages yet. Click <strong>Save Draft</strong> above to keep one here.
+                  </p>
+                ) : (
+                  <div className={styles.savedGrid}>
+                    {experiments.map((exp) => (
+                      <article key={exp.experiment_id} className={styles.savedCard}>
+                        <div className={styles.savedTitle}>{exp.experiment_title}</div>
+                        <div className={styles.savedMeta}>
+                          <ChannelSymbol channel={exp.target_channel} size={14} />
+                          <span>{exp.target_channel}</span>
+                          <span>·</span>
+                          <span>{exp.custom_emojis}</span>
+                        </div>
+                        <p className={styles.savedExcerpt}>{exp.full_sales_script}</p>
+                        <div className={styles.actionsRow}>
+                          <button
+                            type="button"
+                            className={styles.softBtn}
+                            onClick={() => {
+                              loadExperimentIntoStudio(exp);
+                              setOpenSteps((p) => ({ ...p, step4: true }));
+                            }}
+                          >
+                            <span>Open</span>
+                          </button>
+                          {exp.customer_id && (
+                            <Link
+                              href={`/customers?customerId=${encodeURIComponent(exp.customer_id)}&expId=${encodeURIComponent(exp.experiment_id)}`}
+                              className={styles.softBtn}
+                            >
+                              <ShinyHeart size={13} />
+                              <span>Customer</span>
+                            </Link>
+                          )}
+                          <button
+                            type="button"
+                            className={styles.softBtn}
+                            aria-label={`Delete ${exp.experiment_title}`}
+                            onClick={() =>
+                              void deleteSalesExperimentEverywhere(exp.experiment_id).then((next) => setExperiments(next))
+                            }
+                          >
+                            <Trash2 size={13} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-          {experiments.length === 0 ? (
-            <div className={styles.panel}>
-              <p style={{ margin: 0, fontSize: "0.9rem" }}>
-                No saved scripts yet. Generate one above or run <code>@generate_sales_script</code> inside the Founder
-                Workspace and click <strong>Save Experiment</strong> to build your testing library.
-              </p>
-            </div>
-          ) : (
-            <div className={styles.savedGrid}>
-              {experiments.map((exp) => (
-                <article key={exp.experiment_id} className={styles.savedCard}>
-                  <div className={styles.savedTitle}>{exp.experiment_title}</div>
-                  <div className={styles.savedMeta}>
-                    <ChannelSymbol channel={exp.target_channel} size={14} />
-                    <span>{exp.target_channel}</span>
-                    <span>·</span>
-                    <span>{exp.custom_emojis}</span>
-                    <span>·</span>
-                    <span>Variant {exp.active_variant}</span>
-                  </div>
-                  <p className={styles.savedExcerpt}>{exp.full_sales_script}</p>
-                  <div className={styles.actionsRow}>
-                    <button
-                      type="button"
-                      className={styles.softBtn}
-                      onClick={() => loadExperimentIntoStudio(exp)}
-                    >
-                      <span>Load in Lab</span>
-                    </button>
-                    {exp.customer_id && (
-                      <Link
-                        href={`/customers?customerId=${encodeURIComponent(exp.customer_id)}&expId=${encodeURIComponent(exp.experiment_id)}`}
-                        className={styles.softBtn}
-                      >
-                        <ShinyHeart size={13} />
-                        <span>Serve Customer</span>
-                      </Link>
-                    )}
-                    <button
-                      type="button"
-                      className={styles.softBtn}
-                      aria-label={`Delete ${exp.experiment_title}`}
-                      onClick={() =>
-                        void deleteSalesExperimentEverywhere(exp.experiment_id).then((next) => setExperiments(next))
-                      }
-                    >
-                      <Trash2 size={13} aria-hidden="true" />
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
         </section>
       </main>
 
