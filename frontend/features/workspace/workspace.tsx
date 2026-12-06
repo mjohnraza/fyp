@@ -3390,11 +3390,20 @@ export default function Workspace() {
                             key={opt.value}
                             type="button"
                             className={`${styles.authorityOptionBtn} ${isSelected ? styles.authorityOptionBtnSelected : ""}`}
+                            aria-pressed={isSelected}
                             onClick={() => {
                               setAuthorityAnswers((prev) => ({ ...prev, [q.id]: opt.value }));
                             }}
                           >
-                            <strong style={{ fontSize: "0.86rem" }}>{opt.label}</strong>
+                            <span className={styles.authorityOptionTop}>
+                              <strong style={{ fontSize: "0.86rem" }}>{opt.label}</strong>
+                              <span
+                                className={`${styles.authorityOptionMark} ${isSelected ? styles.authorityOptionMarkActive : ""}`}
+                                aria-hidden="true"
+                              >
+                                {isSelected ? <Check size={12} strokeWidth={3} /> : null}
+                              </span>
+                            </span>
                             <span style={{ fontSize: "0.76rem", color: "var(--muted)" }}>{opt.hint}</span>
                           </button>
                         );

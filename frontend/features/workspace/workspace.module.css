@@ -2661,6 +2661,32 @@
   box-shadow: 0 6px 16px rgba(158, 61, 40, 0.14);
 }
 
+.authorityOptionTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.authorityOptionMark {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1.5px solid #d9c0b4;
+  background: transparent;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.authorityOptionMarkActive {
+  background: #a93f32;
+  border-color: #a93f32;
+}
+
 :global(html[data-theme="dark"]) .authorityOptionBtn:hover {
   background: rgba(229, 126, 99, 0.12);
   border-color: #e57e63;
@@ -2669,4 +2695,13 @@
 :global(html[data-theme="dark"]) .authorityOptionBtnSelected {
   background: rgba(229, 126, 99, 0.18);
   border-color: #e57e63;
+}
+
+:global(html[data-theme="dark"]) .authorityOptionMark {
+  border-color: #5c4338;
+}
+
+:global(html[data-theme="dark"]) .authorityOptionMarkActive {
+  background: #c2564a;
+  border-color: #c2564a;
 }

@@ -54,6 +54,7 @@ export default function AuthorityView() {
   const [authority, setAuthority] = useState<AuthorityProfileRecord | null>(null);
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState("");
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
 
   // Every editable field (options, written answers, name) shares one draft, so a
   // debounced auto-save always sends the newest values even when the user keeps typing.
@@ -149,6 +150,7 @@ export default function AuthorityView() {
     if (!force && signature === lastSavedRef.current) return;
     const seq = ++saveSeq.current;
     setGenerating(true);
+    setSaveState("saving");
     if (!silentUpdate) setNotice("");
     try {
       const result = await generateAndSaveAuthority(
@@ -161,6 +163,7 @@ export default function AuthorityView() {
         userId || undefined
       );
       lastSavedRef.current = signature;
+      setSaveState("saved");
       if (seq !== saveSeq.current) return;
       setAuthority(result);
       if (typeof window !== "undefined") {
@@ -172,6 +175,7 @@ export default function AuthorityView() {
           : "Your authority profile, breakdown, and skill intersections are updated."
       );
     } catch {
+      setSaveState("error");
       if (seq !== saveSeq.current) return;
       setNotice("Please sign in to save your authority profile, then pick an option again.");
     } finally {
@@ -291,6 +295,22 @@ export default function AuthorityView() {
           <div className={styles.card}>
             <div className={styles.cardHeader}>
               <h2>Tell us about yourself (Written + Quick Picks)</h2>
+              {saveState !== "idle" && (
+                <span
+                  className={`${styles.saveIndicator} ${
+                    saveState === "saving"
+                      ? styles.saveIndicatorSaving
+                      : saveState === "saved"
+                        ? styles.saveIndicatorSaved
+                        : styles.saveIndicatorError
+                  }`}
+                  role="status"
+                  aria-live="polite"
+                >
+                  <span className={styles.saveDot} aria-hidden="true" />
+                  {saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : "Not saved"}
+                </span>
+              )}
             </div>
 
             <div className={styles.cardBody}>

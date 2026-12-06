@@ -124,6 +124,61 @@
   margin: 0;
 }
 
+.saveIndicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid #dfd0c6;
+  background: #fffdfb;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #6b5851;
+  transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.saveDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.saveIndicatorSaving {
+  border-color: #e5cfc4;
+  background: #fdf3ec;
+  color: #9e3d28;
+}
+
+.saveIndicatorSaving .saveDot {
+  animation: savePulse 0.9s ease-in-out infinite;
+}
+
+.saveIndicatorSaved {
+  border-color: #bcd9c4;
+  background: #eef8f1;
+  color: #256b41;
+}
+
+.saveIndicatorError {
+  border-color: #edc3bc;
+  background: #fdeeec;
+  color: #a33427;
+}
+
+@keyframes savePulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .cardBody {
   padding: 18px 20px;
   display: grid;
@@ -609,6 +664,30 @@
   background: #171312;
   border-color: #382b27;
   color: #f3eae6;
+}
+
+:global(html[data-theme="dark"]) .saveIndicator {
+  background: #171312;
+  border-color: #382b27;
+  color: #d8c7bf;
+}
+
+:global(html[data-theme="dark"]) .saveIndicatorSaving {
+  background: #241a17;
+  border-color: #4a352d;
+  color: #f0a58d;
+}
+
+:global(html[data-theme="dark"]) .saveIndicatorSaved {
+  background: #14201a;
+  border-color: #2c4536;
+  color: #86d3a4;
+}
+
+:global(html[data-theme="dark"]) .saveIndicatorError {
+  background: #241615;
+  border-color: #4a2b27;
+  color: #f0a196;
 }
 
 :global(html[data-theme="dark"]) .mcqOptionMark {
