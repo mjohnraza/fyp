@@ -3354,7 +3354,7 @@ export default function Workspace() {
                             }}
                           />
                         </div>
-                      ) : q.questionType === "written" ? (
+                      ) : (
                         <textarea
                           id={`ws-auth-custom-${q.id}`}
                           rows={2}
@@ -3376,33 +3376,12 @@ export default function Workspace() {
                             minHeight: "66px",
                           }}
                         />
-                      ) : (
-                        <input
-                          id={`ws-auth-custom-${q.id}`}
-                          placeholder={q.customPlaceholder}
-                          value={String(authorityCustom[customKey] ?? "")}
-                          onChange={(e) =>
-                            setAuthorityCustom((prev) => ({ ...prev, [`${q.id}_custom`]: e.target.value }))
-                          }
-                          style={{
-                            width: "100%",
-                            padding: "9px 11px",
-                            borderRadius: "10px",
-                            border: "1px solid var(--line)",
-                            background: "var(--surface)",
-                            color: "var(--text)",
-                            font: "inherit",
-                            fontSize: "0.86rem",
-                          }}
-                        />
                       )}
                     </div>
 
                     <div style={{ display: "grid", gap: "7px" }}>
                       <span style={{ fontSize: "0.75rem", color: "var(--muted)" }}>
-                        {q.questionType === "written"
-                          ? "Optional quick picks (leave unselected if your written answer covers it):"
-                          : "Open-ended options (click any option):"}
+                        Options (click to select):
                       </span>
                       {q.options.map((opt) => {
                         const isSelected = chosen === opt.value;

@@ -503,6 +503,40 @@
   color: #2f2320;
 }
 
+.decomposition {
+  display: grid;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 11px;
+  border: 1px dashed #e6cfc3;
+  background: #fdf7f3;
+}
+
+.decompCaption {
+  font-size: 0.71rem;
+  font-weight: 760;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #9e3d28;
+}
+
+.decompGroup,
+.decompCombined {
+  display: grid;
+  gap: 4px;
+}
+
+.decompGroupLabel {
+  font-size: 0.76rem;
+  font-weight: 650;
+  color: #5c4942;
+}
+
+.decompCombined {
+  padding-top: 7px;
+  border-top: 1px solid #efdcd1;
+}
+
 .scoreTag {
   font-size: 0.73rem;
   font-weight: 720;
@@ -638,6 +672,23 @@
   background: #c85a47;
   border-color: #e57e63;
   color: #ffffff;
+}
+
+:global(html[data-theme="dark"]) .decomposition {
+  background: #151110;
+  border-color: #3a2b26;
+}
+
+:global(html[data-theme="dark"]) .decompGroupLabel {
+  color: #d8c6be;
+}
+
+:global(html[data-theme="dark"]) .decompCaption {
+  color: #f29a85;
+}
+
+:global(html[data-theme="dark"]) .decompCombined {
+  border-color: #2e2420;
 }
 
 :global(html[data-theme="dark"]) .mcqCard:hover,

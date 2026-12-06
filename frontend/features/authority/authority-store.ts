@@ -27,10 +27,35 @@ export const DEFAULT_CUSTOM_ANSWERS: AuthorityCustomInputs = {
   q4_channel_custom: "",
 };
 
+// The API serialises unfilled optional answers as `null`, which used to leak
+// into the UI (for example a "$null" badge). Normalise everything on read.
+export function normalizeCustomAnswers(
+  raw?: Partial<AuthorityCustomInputs> | null
+): AuthorityCustomInputs {
+  const merged = { ...DEFAULT_CUSTOM_ANSWERS, ...(raw ?? {}) };
+  const textKeys = [
+    "role_summary",
+    "target_buyer_custom",
+    "q1_focus_custom",
+    "q2_pair_custom",
+    "q3_proof_custom",
+    "q4_channel_custom",
+  ] as const;
+  const out: AuthorityCustomInputs = { ...merged };
+  for (const key of textKeys) {
+    const value = merged[key];
+    out[key] = typeof value === "string" ? value : "";
+  }
+  for (const key of ["q5_hours_custom", "q6_budget_custom", "q6_horizon_custom"] as const) {
+    const value = merged[key];
+    out[key] = typeof value === "number" && Number.isFinite(value) ? value : undefined;
+  }
+  return out;
+}
+
 export interface AuthorityMcqQuestion {
   id: string;
   pillar: "Background" | "Skills & Pairing" | "Who & Proof" | "Reach" | "Time & Budget";
-  questionType: "written" | "open_mcq";
   question: string;
   customLabel: string;
   customPlaceholder: string;
@@ -52,9 +77,8 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
   {
     id: "q1_focus",
     pillar: "Background",
-    questionType: "written",
     question: "Tell us about yourself and what skills or subjects you know best",
-    customLabel: "Write what you do, teach, study, or know well",
+    customLabel: "Add your own background (optional)",
     customPlaceholder: "Example: I'm a biology student who makes simple revision guides, or I teach math, or I build spreadsheets",
     options: [
       {
@@ -87,9 +111,8 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
   {
     id: "q2_pair",
     pillar: "Skills & Pairing",
-    questionType: "written",
     question: "What second strength, tool, or habit makes your work stand out?",
-    customLabel: "Write a second skill or hobby to pair with your main work",
+    customLabel: "Add your own second strength (optional)",
     customPlaceholder: "Example: clear step-by-step explanations, Canva slides, Excel templates, calm coaching",
     options: [
       {
@@ -117,9 +140,8 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
   {
     id: "q3_proof",
     pillar: "Who & Proof",
-    questionType: "written",
     question: "Who would you love to help, and what problem have you already solved (even once)?",
-    customLabel: "Write a past result, class project, favor, or small win",
+    customLabel: "Add your own proof or small win (optional)",
     customPlaceholder: "Example: helped 5 classmates pass organic chemistry or simplified weekly invoices at work",
     options: [
       {
@@ -147,9 +169,8 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
   {
     id: "q4_channel",
     pillar: "Reach",
-    questionType: "open_mcq",
     question: "Where would you feel comfortable connecting with your first people?",
-    customLabel: "Or write your own place / app / community",
+    customLabel: "Add your own place or community (optional)",
     customPlaceholder: "Example: university study groups, local cafés, LinkedIn, WhatsApp",
     options: [
       {
@@ -177,9 +198,8 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
   {
     id: "q5_hours",
     pillar: "Time & Budget",
-    questionType: "open_mcq",
     question: "How many hours a week can you spend on this?",
-    customLabel: "Or type your exact weekly hours",
+    customLabel: "Type your exact weekly hours (optional)",
     customPlaceholder: "Example: 8",
     options: [
       {
@@ -207,9 +227,8 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
   {
     id: "q6_budget",
     pillar: "Time & Budget",
-    questionType: "open_mcq",
     question: "What starting budget and timeline work best for you?",
-    customLabel: "Or enter exact budget (USD) and months",
+    customLabel: "Type exact budget (USD) and months (optional)",
     customPlaceholder: "Budget USD (e.g. 50)",
     options: [
       {

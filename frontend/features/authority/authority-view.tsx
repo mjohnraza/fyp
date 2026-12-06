@@ -19,10 +19,17 @@ import {
   fetchLatestAuthority,
   generateAndSaveAuthority,
   HUMANIZED_AUTHORITY_MCQS,
+  normalizeCustomAnswers,
   onboardingKeyForUser,
   type AuthorityProfileRecord,
 } from "./authority-store";
 import styles from "./authority.module.css";
+
+// Intersections name their clusters without the " Capability Cluster" suffix
+// that the clusterer adds, so match on a normalised key.
+function clusterLookupKey(name: string): string {
+  return name.replace(/\s*capability cluster\s*$/i, "").trim().toLowerCase();
+}
 
 const ROLE_QUICK_PICKS = [
   { key: "STUDENT", label: "🎓 Student" },
@@ -91,7 +98,7 @@ export default function AuthorityView() {
           setMcqAnswers({ ...DEFAULT_MCQ_ANSWERS, ...latest.mcq_answers });
         }
         if (latest.custom_answers) {
-          setCustomAnswers({ ...DEFAULT_CUSTOM_ANSWERS, ...latest.custom_answers });
+          setCustomAnswers(normalizeCustomAnswers(latest.custom_answers));
         }
       }
     })();
@@ -111,7 +118,7 @@ export default function AuthorityView() {
           authority_id: authority?.authority_id,
           founder_name: founderName.trim() || accountName || "Founder",
           mcq_answers: answers,
-          custom_answers: custom,
+          custom_answers: normalizeCustomAnswers(custom),
         },
         userId || undefined
       );
@@ -172,6 +179,9 @@ export default function AuthorityView() {
 
   const intersectionCount = authority?.capability_intersections?.length ?? 0;
   const clusterCount = authority?.capability_clusters?.length ?? 0;
+  const clusterByName = new Map(
+    (authority?.capability_clusters ?? []).map((cluster) => [clusterLookupKey(cluster.name), cluster] as const)
+  );
 
   return (
     <div className={styles.page}>
@@ -215,16 +225,6 @@ export default function AuthorityView() {
           <div className={styles.card}>
             <div className={styles.cardHeader}>
               <h2>Tell us about yourself (Written + Quick Picks)</h2>
-              <button
-                type="button"
-                className={styles.primaryBtn}
-                onClick={handleGenerate}
-                disabled={generating}
-                style={{ minHeight: 36 }}
-              >
-                <span aria-hidden="true">👑</span>
-                <span>{generating ? "Updating..." : "Update Authority"}</span>
-              </button>
             </div>
 
             <div className={styles.cardBody}>
@@ -293,11 +293,11 @@ export default function AuthorityView() {
                 const customKey = `${q.id}_custom` as keyof AuthorityCustomInputs;
                 const customText =
                   q.id === "q5_hours"
-                    ? customAnswers.q5_hours_custom
+                    ? typeof customAnswers.q5_hours_custom === "number"
                       ? `${customAnswers.q5_hours_custom} hrs/wk`
                       : ""
                     : q.id === "q6_budget"
-                      ? customAnswers.q6_budget_custom !== undefined
+                      ? typeof customAnswers.q6_budget_custom === "number"
                         ? `$${customAnswers.q6_budget_custom}`
                         : ""
                       : String(customAnswers[customKey] ?? "");
@@ -312,8 +312,7 @@ export default function AuthorityView() {
                     >
                       <span className={styles.mcqQText}>
                         <small>
-                          Question {index + 1} of {HUMANIZED_AUTHORITY_MCQS.length} · {q.pillar} ·{" "}
-                          {q.questionType === "written" ? "Written response" : "Open-ended"}
+                          Question {index + 1} of {HUMANIZED_AUTHORITY_MCQS.length} · {q.pillar} · Multiple choice
                         </small>
                         <strong>{q.question}</strong>
                       </span>
@@ -380,7 +379,7 @@ export default function AuthorityView() {
                                 }}
                               />
                             </div>
-                          ) : q.questionType === "written" ? (
+                          ) : (
                             <textarea
                               id={`custom-${q.id}`}
                               rows={2}
@@ -395,26 +394,11 @@ export default function AuthorityView() {
                                 }))
                               }
                             />
-                          ) : (
-                            <input
-                              id={`custom-${q.id}`}
-                              className={styles.input}
-                              placeholder={q.customPlaceholder}
-                              value={String(customAnswers[customKey] ?? "")}
-                              onChange={(e) =>
-                                setCustomAnswers((prev) => ({
-                                  ...prev,
-                                  [`${q.id}_custom`]: e.target.value,
-                                }))
-                              }
-                            />
                           )}
                         </div>
 
                         <small style={{ color: "var(--muted)", fontSize: "0.75rem", fontWeight: 600 }}>
-                          {q.questionType === "written"
-                            ? "Optional quick picks (leave blank if you wrote your own above):"
-                            : "Open-ended options (click to select):"}
+                          Options (click to select):
                         </small>
                         {q.options.map((opt) => {
                           const selected = chosenValue === opt.value;
@@ -603,12 +587,41 @@ export default function AuthorityView() {
                                 Uniqueness {Math.round(inter.uniqueness_score * 100)}%
                               </span>
                             </div>
-                            <div className={styles.chipList}>
-                              {inter.combined_capabilities.map((cap) => (
-                                <span key={cap} className={styles.chip}>
-                                  {cap}
-                                </span>
-                              ))}
+                            <div className={styles.decomposition}>
+                              <small className={styles.decompCaption}>Skill decomposition</small>
+                              {inter.cluster_names.map((name, groupIndex) => {
+                                const cluster = clusterByName.get(clusterLookupKey(name));
+                                return (
+                                  <div key={`${inter.intersection_id}-${name}`} className={styles.decompGroup}>
+                                    <span className={styles.decompGroupLabel}>
+                                      {groupIndex + 1}. {name}
+                                      {cluster
+                                        ? ` · ${Math.round(cluster.cohesion_score * 100)}% fit`
+                                        : ""}
+                                    </span>
+                                    <div className={styles.chipList}>
+                                      {(cluster?.capabilities ?? []).map((cap) => (
+                                        <span key={cap} className={styles.chip}>
+                                          {cap}
+                                        </span>
+                                      ))}
+                                      {!cluster && (
+                                        <span className={styles.chip}>Skills folded into the combined stack</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                              <div className={styles.decompCombined}>
+                                <span className={styles.decompGroupLabel}>Combined capability stack</span>
+                                <div className={styles.chipList}>
+                                  {inter.combined_capabilities.map((cap) => (
+                                    <span key={cap} className={styles.chip}>
+                                      {cap}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
                             </div>
                             <p style={{ margin: 0, fontSize: "0.8rem" }}>{inter.leverage_description}</p>
                           </div>
