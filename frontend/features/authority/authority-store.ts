@@ -30,19 +30,32 @@ export const DEFAULT_CUSTOM_ANSWERS: AuthorityCustomInputs = {
 export interface AuthorityMcqQuestion {
   id: string;
   pillar: "Background" | "Skills & Pairing" | "Who & Proof" | "Reach" | "Time & Budget";
+  questionType: "written" | "open_mcq";
   question: string;
   customLabel: string;
   customPlaceholder: string;
   options: AuthorityMcqOption[];
 }
 
+export function humanCategoryLabel(category: string, customLabel?: string): string {
+  if (customLabel && customLabel.trim()) return customLabel.trim();
+  const map: Record<string, string> = {
+    WORKFLOW_AUTOMATION: "Workflows & Practical Help",
+    DATA_ETL_ANALYTICS: "Research, Data & Guides",
+    COMPLIANCE_SECURITY: "Checklists, Review & Coaching",
+    DEVELOPER_TOOLING: "Templates, Study Kits & Tools",
+  };
+  return map[category] ?? category.replace(/_/g, " ");
+}
+
 export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
   {
     id: "q1_focus",
     pillar: "Background",
-    question: "Who are you, and what skills or subjects do you know well?",
-    customLabel: "Write your main skills or topics (required or pick below)",
-    customPlaceholder: "Example: math tutoring, lesson plans, Excel, video editing, or Python",
+    questionType: "written",
+    question: "Tell us about yourself and what skills or subjects you know best",
+    customLabel: "Write what you do, teach, study, or know well",
+    customPlaceholder: "Example: I'm a biology student who makes simple revision guides, or I teach math, or I build spreadsheets",
     options: [
       {
         value: "STUDENT",
@@ -74,9 +87,10 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
   {
     id: "q2_pair",
     pillar: "Skills & Pairing",
-    question: "What second skill pairs well with your main skill?",
-    customLabel: "Write a second skill or hobby to combine",
-    customPlaceholder: "Example: clear writing, Canva slides, Excel sheets, public speaking",
+    questionType: "written",
+    question: "What second strength, tool, or habit makes your work stand out?",
+    customLabel: "Write a second skill or hobby to pair with your main work",
+    customPlaceholder: "Example: clear step-by-step explanations, Canva slides, Excel templates, calm coaching",
     options: [
       {
         value: "writing_clarity",
@@ -103,9 +117,10 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
   {
     id: "q3_proof",
     pillar: "Who & Proof",
-    question: "Who do you want to help, and what proof do you have so far?",
-    customLabel: "Write a past result, project, or example (even a small one)",
-    customPlaceholder: "Example: helped 5 classmates pass calculus or fixed reporting at work",
+    questionType: "written",
+    question: "Who would you love to help, and what problem have you already solved (even once)?",
+    customLabel: "Write a past result, class project, favor, or small win",
+    customPlaceholder: "Example: helped 5 classmates pass organic chemistry or simplified weekly invoices at work",
     options: [
       {
         value: "client_work",
@@ -132,9 +147,10 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
   {
     id: "q4_channel",
     pillar: "Reach",
+    questionType: "open_mcq",
     question: "Where would you feel comfortable connecting with your first people?",
-    customLabel: "Write any community, app, or place you prefer",
-    customPlaceholder: "Example: WhatsApp groups, campus clubs, LinkedIn, Gmail",
+    customLabel: "Or write your own place / app / community",
+    customPlaceholder: "Example: university study groups, local cafés, LinkedIn, WhatsApp",
     options: [
       {
         value: "direct_outreach",
@@ -161,9 +177,10 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
   {
     id: "q5_hours",
     pillar: "Time & Budget",
+    questionType: "open_mcq",
     question: "How many hours a week can you spend on this?",
-    customLabel: "Or type exact hours per week",
-    customPlaceholder: "Example: 10",
+    customLabel: "Or type your exact weekly hours",
+    customPlaceholder: "Example: 8",
     options: [
       {
         value: "5_10",
@@ -190,8 +207,9 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
   {
     id: "q6_budget",
     pillar: "Time & Budget",
+    questionType: "open_mcq",
     question: "What starting budget and timeline work best for you?",
-    customLabel: "Or enter budget (USD) and months",
+    customLabel: "Or enter exact budget (USD) and months",
     customPlaceholder: "Budget USD (e.g. 50)",
     options: [
       {
@@ -218,14 +236,7 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
   },
 ];
 
-export const DEFAULT_MCQ_ANSWERS: Record<string, string> = {
-  q1_focus: "STUDENT",
-  q2_pair: "writing_clarity",
-  q3_proof: "skills_ready",
-  q4_channel: "direct_outreach",
-  q5_hours: "15",
-  q6_budget: "lean_0_200",
-};
+export const DEFAULT_MCQ_ANSWERS: Record<string, string> = {};
 
 export interface AuthorityCluster {
   cluster_id: string;
@@ -379,10 +390,15 @@ export async function fetchLatestAuthority(userId?: string): Promise<AuthorityPr
       saveLocalAuthority(data.latest, userId);
       return data.latest;
     }
-    // Important: when server has NO record for this signed-in user, do not leak old cache
-    if (typeof window !== "undefined" && userId) {
-      window.localStorage.removeItem(localKeyForUser(userId));
-      window.localStorage.removeItem(prefillKeyForUser(userId));
+    // Important: when server has NO record for this signed-in user, clear any stale local cache
+    if (typeof window !== "undefined") {
+      if (userId) {
+        window.localStorage.removeItem(localKeyForUser(userId));
+        window.localStorage.removeItem(prefillKeyForUser(userId));
+      }
+      window.localStorage.removeItem("agentic-os:authority:anon");
+      window.localStorage.removeItem("agentic-os:workspace:authority-prefill:anon");
+      window.localStorage.removeItem("agentic-os:authority-profile:v1");
     }
     return null;
   } catch {

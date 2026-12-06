@@ -219,7 +219,7 @@ export default function AuthorityView() {
               {HUMANIZED_AUTHORITY_MCQS.map((q, index) => {
                 const isOpen = openMcq === q.id;
                 const chosenValue = mcqAnswers[q.id];
-                const chosenOption = q.options.find((o) => o.value === chosenValue) ?? q.options[0];
+                const chosenOption = chosenValue ? q.options.find((o) => o.value === chosenValue) : undefined;
                 const customKey = `${q.id}_custom` as keyof AuthorityCustomInputs;
                 const customText =
                   q.id === "q5_hours"
@@ -242,13 +242,18 @@ export default function AuthorityView() {
                     >
                       <span className={styles.mcqQText}>
                         <small>
-                          Question {index + 1} of {HUMANIZED_AUTHORITY_MCQS.length} · {q.pillar}
+                          Question {index + 1} of {HUMANIZED_AUTHORITY_MCQS.length} · {q.pillar} ·{" "}
+                          {q.questionType === "written" ? "Written response" : "Open-ended"}
                         </small>
                         <strong>{q.question}</strong>
                       </span>
                       <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                         <span className={styles.mcqAnswerBadge}>
-                          {customText ? customText.slice(0, 24) : chosenOption.label}
+                          {customText
+                            ? customText.slice(0, 24)
+                            : chosenOption
+                              ? chosenOption.label
+                              : "Write or pick"}
                         </span>
                         <span className={`${styles.toggleArrowBadge} ${isOpen ? styles.toggleArrowBadgeOpen : ""}`}>
                           <ChevronRight size={14} aria-hidden="true" />
@@ -303,6 +308,21 @@ export default function AuthorityView() {
                                 }}
                               />
                             </div>
+                          ) : q.questionType === "written" ? (
+                            <textarea
+                              id={`custom-${q.id}`}
+                              rows={2}
+                              className={styles.input}
+                              style={{ resize: "vertical", minHeight: 68 }}
+                              placeholder={q.customPlaceholder}
+                              value={String(customAnswers[customKey] ?? "")}
+                              onChange={(e) =>
+                                setCustomAnswers((prev) => ({
+                                  ...prev,
+                                  [`${q.id}_custom`]: e.target.value,
+                                }))
+                              }
+                            />
                           ) : (
                             <input
                               id={`custom-${q.id}`}
@@ -319,6 +339,11 @@ export default function AuthorityView() {
                           )}
                         </div>
 
+                        <small style={{ color: "var(--muted)", fontSize: "0.75rem", fontWeight: 600 }}>
+                          {q.questionType === "written"
+                            ? "Optional quick picks (leave blank if you wrote your own above):"
+                            : "Open-ended options (click to select):"}
+                        </small>
                         {q.options.map((opt) => {
                           const selected = chosenValue === opt.value;
                           return (

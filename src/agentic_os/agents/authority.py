@@ -148,8 +148,32 @@ class AuthorityBuilderAgent:
         answers = dict(mcq_answers or {})
         custom = dict(custom_answers or {})
 
-        focus_key = (answers.get("q1_focus") or "STUDENT").upper()
-        # Support both general role keys and legacy OutcomeCategory keys cleanly
+        role_written = str(custom.get("role_summary") or "").strip()
+        target_buyer_written = str(custom.get("target_buyer_custom") or "").strip()
+        custom_focus_txt = str(custom.get("q1_focus_custom") or "").strip()
+        custom_pair_txt = str(custom.get("q2_pair_custom") or "").strip()
+        custom_proof_txt = str(custom.get("q3_proof_custom") or "").strip()
+        custom_channel_txt = str(custom.get("q4_channel_custom") or "").strip()
+
+        raw_focus_mcq = (answers.get("q1_focus") or "").strip().upper()
+        combined_written = f"{role_written} {custom_focus_txt} {custom_pair_txt}".lower()
+
+        if raw_focus_mcq:
+            focus_key = raw_focus_mcq
+        elif any(k in combined_written for k in ("teach", "tutor", "professor", "lecturer", "school", "math", "lesson", "class")):
+            focus_key = "TEACHER_EDUCATOR"
+        elif any(k in combined_written for k in ("student", "college", "university", "undergrad", "grad", "homework", "exam")):
+            focus_key = "STUDENT"
+        elif any(k in combined_written for k in ("design", "figma", "canva", "art", "video", "edit", "write", "copy", "brand", "ui", "ux")):
+            focus_key = "CREATOR_DESIGNER"
+        elif any(k in combined_written for k in ("python", "react", "next", "api", "sql", "code", "software", "data", "script", "automation", "dev")):
+            focus_key = "SOFTWARE_DATA"
+        elif any(k in combined_written for k in ("ops", "admin", "manage", "schedule", "coach", "consult", "sales", "finance", "hr")):
+            focus_key = "BUSINESS_OPS"
+        else:
+            focus_key = "CUSTOM"
+
+        # Support general role keys, custom written personas, and legacy OutcomeCategory keys cleanly
         preset = ROLE_PRESETS.get(focus_key)
         if preset is None:
             preset = {
@@ -157,7 +181,17 @@ class AuthorityBuilderAgent:
                 "DATA_ETL_PIPELINES": ROLE_PRESETS["SOFTWARE_DATA"],
                 "COMPLIANCE_SECURITY": ROLE_PRESETS["BUSINESS_OPS"],
                 "DEVELOPER_TOOLING": ROLE_PRESETS["CREATOR_DESIGNER"],
-            }.get(focus_key, ROLE_PRESETS["STUDENT"])
+            }.get(
+                focus_key,
+                {
+                    "label": role_written or "Independent Builder",
+                    "category": "WORKFLOW_AUTOMATION",
+                    "bio": f"{role_written}: {custom_focus_txt}" if role_written and custom_focus_txt else (role_written or custom_focus_txt or "Builder solving practical problems with repeatable guides"),
+                    "skills_text": custom_focus_txt or "problem solving, clear guides, checklists",
+                    "buyer": target_buyer_written or "People facing slow or confusing everyday tasks",
+                    "promise": "Turn what you know best into simple, helpful tools and guides.",
+                },
+            )
 
         raw_cat = category_override or preset["category"]
         try:
@@ -165,16 +199,16 @@ class AuthorityBuilderAgent:
         except Exception:
             cat_enum = OutcomeCategory.WORKFLOW_AUTOMATION
 
-        pair_key = answers.get("q2_pair", "writing_clarity")
+        pair_key = (answers.get("q2_pair") or "").strip()
         pair_meta = INTERSECTION_EXTRA_SKILLS.get(
             pair_key,
             INTERSECTION_EXTRA_SKILLS.get("writing_clarity"),
         )
 
-        evidence_key = answers.get("q3_proof", "client_work")
-        channel_key = answers.get("q4_channel", "direct_outreach")
-        hours_key = answers.get("q5_hours", "15")
-        budget_key = answers.get("q6_budget", "steady_500")
+        evidence_key = (answers.get("q3_proof") or ("client_work" if custom_proof_txt else "skills_ready")).strip()
+        channel_key = (answers.get("q4_channel") or "direct_outreach").strip()
+        hours_key = (answers.get("q5_hours") or "15").strip()
+        budget_key = (answers.get("q6_budget") or "lean_0_200").strip()
 
         custom_hours = custom.get("q5_hours_custom")
         custom_budget = custom.get("q6_budget_custom")
@@ -185,7 +219,7 @@ class AuthorityBuilderAgent:
             if available_hours_override is not None
             else (float(custom_hours) if custom_hours is not None else HOURS_MAP.get(hours_key, 15.0))
         )
-        default_budget, default_horizon = BUDGET_HORIZON_MAP.get(budget_key, (500.0, 6))
+        default_budget, default_horizon = BUDGET_HORIZON_MAP.get(budget_key, (150.0, 3))
         budget = (
             float(budget_usd_override)
             if budget_usd_override is not None
@@ -196,13 +230,6 @@ class AuthorityBuilderAgent:
             if time_horizon_override is not None
             else (int(custom_horizon) if custom_horizon is not None else default_horizon)
         )
-
-        role_written = str(custom.get("role_summary") or "").strip()
-        target_buyer_written = str(custom.get("target_buyer_custom") or "").strip()
-        custom_focus_txt = str(custom.get("q1_focus_custom") or "").strip()
-        custom_pair_txt = str(custom.get("q2_pair_custom") or "").strip()
-        custom_proof_txt = str(custom.get("q3_proof_custom") or "").strip()
-        custom_channel_txt = str(custom.get("q4_channel_custom") or "").strip()
 
         # Respect what THIS user wrote above any generic preset
         domain_label = role_written or preset["label"]

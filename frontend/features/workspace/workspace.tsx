@@ -45,6 +45,7 @@ import {
   fetchLatestAuthority,
   generateAndSaveAuthority,
   HUMANIZED_AUTHORITY_MCQS,
+  humanCategoryLabel,
   loadWorkspaceAuthorityPrefill,
   onboardingKeyForUser,
 } from "../authority/authority-store";
@@ -271,9 +272,13 @@ function getGreeting(): string {
   return "Good evening";
 }
 
-function loadStoredSessions(): SessionRecord[] {
+function sessionsKeyForUser(userId?: string): string {
+  return `agentic_os_sessions_${userId || "anon"}`;
+}
+
+function loadStoredSessions(userId?: string): SessionRecord[] {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(sessionsKeyForUser(userId));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -282,9 +287,9 @@ function loadStoredSessions(): SessionRecord[] {
   }
 }
 
-function saveStoredSessions(sessions: SessionRecord[]) {
+function saveStoredSessions(sessions: SessionRecord[], userId?: string) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions.slice(0, 20)));
+    window.localStorage.setItem(sessionsKeyForUser(userId), JSON.stringify(sessions.slice(0, 20)));
   } catch {
     // Ignore storage quota errors
   }
@@ -415,10 +420,19 @@ export default function Workspace() {
   const activeTurn = turns.find((t) => t.id === selectedTurnId) ?? turns[turns.length - 1];
   const hasConversation = turns.length > 0 || running !== undefined;
 
-  function openSession(current: User) {
+  function openSession(current: User, isNewAccount = false) {
     setUser(current);
-    setProfile((value) => ({ ...value, founder_name: value.founder_name || current.full_name }));
-    const local = loadStoredSessions();
+    setProfile({
+      ...initialPayload,
+      founder_name: current.full_name,
+    });
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem(STORAGE_KEY);
+      if (isNewAccount && current.user_id) {
+        window.localStorage.removeItem(onboardingKeyForUser(current.user_id));
+      }
+    }
+    const local = isNewAccount ? [] : loadStoredSessions(current.user_id);
     setSessions(local);
     setVaultItems(loadVaultItems());
     void fetchAllCustomers().then((custs) => setCustomersList(custs));
@@ -476,7 +490,7 @@ export default function Workspace() {
             routing: t.routing,
             payload: {
               founder_name: current.full_name,
-              bio: "Technical founder exploring productized market opportunities",
+              bio: "Exploring productized solutions built from real skills",
               skills_text: row.skills_context || t.user_message,
               category: row.category || "WORKFLOW_AUTOMATION",
               available_hours: 15,
@@ -490,7 +504,7 @@ export default function Workspace() {
         setSessions((prev) => {
           const seen = new Set(prev.map((s) => s.id));
           const merged = [...prev, ...mapped.filter((s) => !seen.has(s.id))];
-          saveStoredSessions(merged);
+          saveStoredSessions(merged, current.user_id);
           return merged;
         });
       })
@@ -681,7 +695,14 @@ export default function Workspace() {
           ? JSON.stringify({ email, password, full_name: String(form.get("full_name") ?? "").trim() })
           : new URLSearchParams({ username: email, password }),
       });
-      openSession(current);
+      openSession(current, register);
+      if (register) {
+        setUserAuthority(null);
+        setAuthorityStepIdx(0);
+        setAuthorityAnswers({});
+        setAuthorityCustom(DEFAULT_CUSTOM_ANSWERS);
+        setAuthorityGateOpen(true);
+      }
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : "Sign-in failed.");
     } finally {
@@ -692,7 +713,10 @@ export default function Workspace() {
   function clearWorkspace() {
     setUser(undefined);
     setRegister(false);
-    setProfile((value) => ({ ...initialPayload, category: categories[0] ?? value.category }));
+    setUserAuthority(null);
+    setAuthorityGateOpen(false);
+    setSessions([]);
+    setProfile({ ...initialPayload });
     setActiveSessionId(undefined);
     setSelectedTurnId(undefined);
     setSelectedTools([]);
@@ -721,7 +745,7 @@ export default function Workspace() {
 
   function persistSessions(nextSessions: SessionRecord[]) {
     setSessions(nextSessions);
-    saveStoredSessions(nextSessions);
+    saveStoredSessions(nextSessions, user?.user_id);
   }
 
   function startNewSession() {
@@ -1329,10 +1353,14 @@ export default function Workspace() {
     const priorSkills = turns[turns.length - 1]?.payload.skills_text ?? "";
     const effectiveSkills =
       mode === "chat"
-        ? priorSkills || cleanedMessage || "ai automation, software engineering"
-        : cleanedMessage || priorSkills || (selectedTools.length > 0 ? "python, fastapi, workflow automation" : "");
+        ? priorSkills || cleanedMessage || "teaching, problem solving, guides"
+        : cleanedMessage || priorSkills || (selectedTools.length > 0 ? "problem solving, guides, checklists" : "");
     const userPrompt = cleanedMessage || effectiveSkills;
-    const bio = profile.bio.trim() || turns[turns.length - 1]?.payload.bio || "Technical founder exploring productized market opportunities";
+    const bio =
+      profile.bio.trim() ||
+      userAuthority?.bio ||
+      turns[turns.length - 1]?.payload.bio ||
+      "Independent builder turning real skills into helpful assets";
 
     if (!userPrompt) {
       setPipelineError("Write a message, describe your skills, or load a tool with @ before sending.");
@@ -1414,14 +1442,18 @@ export default function Workspace() {
     );
   }
 
-  const initials = user.full_name
+  // The Authority profile is the source of truth for the display name so edits made on the
+  // Authority page show up everywhere in the workspace, not just in the composer payload.
+  const displayName =
+    (userAuthority?.founder_name || profile.founder_name || user.full_name || "").trim() || "Founder";
+  const initials = displayName
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((word) => word[0])
     .join("")
     .toUpperCase();
-  const firstName = user.full_name.split(/\s+/)[0] || "Founder";
+  const firstName = displayName.split(/\s+/)[0] || "Founder";
   const canApprove = user.scopes.includes("memo:approve");
   const showArtifactPane = Boolean(activeTurn && artifactOpen && (activeTurn.pipelineResult || activeTurn.agentResult));
   const activeTurnSaved = activeTurn ? vaultItems.some((item) => item.turnId === activeTurn.id) : false;
@@ -1686,11 +1718,11 @@ export default function Workspace() {
                 </span>
               </button>
 
-              <label className={styles.chipSelectWrap} title="Target market category">
+              <label className={styles.chipSelectWrap} title="Focus domain">
                 <Layers size={13} aria-hidden="true" />
                 <select
                   className={styles.chipSelect}
-                  aria-label="Market category"
+                  aria-label="Focus domain"
                   disabled={busy}
                   value={categories.includes(profile.category) ? profile.category : ""}
                   onChange={(e) => update("category", e.target.value)}
@@ -1700,7 +1732,9 @@ export default function Workspace() {
                   )}
                   {categories.map((cat) => (
                     <option key={cat} value={cat}>
-                      {readable(cat)}
+                      {userAuthority && userAuthority.category === cat
+                        ? `👑 ${userAuthority.category_label}`
+                        : humanCategoryLabel(cat)}
                     </option>
                   ))}
                 </select>
@@ -2027,7 +2061,7 @@ export default function Workspace() {
               {initials}
             </span>
             <div className={styles.accountMeta}>
-              <span className={styles.accountName}>{user.full_name}</span>
+              <span className={styles.accountName}>{displayName}</span>
               <span className={styles.accountRole}>Founder workspace</span>
             </div>
           </div>
@@ -2190,7 +2224,9 @@ export default function Workspace() {
                     >
                       <span aria-hidden="true">👑</span>
                       <div>
-                        <strong>{userAuthority.authority_title}</strong>
+                        <strong>
+                          {userAuthority.founder_name || displayName} · {userAuthority.authority_title}
+                        </strong>
                         <span>{userAuthority.skills_text}</span>
                       </div>
                     </button>
@@ -2203,7 +2239,23 @@ export default function Workspace() {
                     </Link>
                   </div>
                 ) : (
-                  <div className={styles.starterRow} aria-label="Example backgrounds">
+                  <div className={styles.starterRow} aria-label="Set up your workspace">
+                    <button
+                      type="button"
+                      className={styles.starterChip}
+                      onClick={() => {
+                        setAuthorityStepIdx(0);
+                        setAuthorityAnswers({});
+                        setAuthorityCustom(DEFAULT_CUSTOM_ANSWERS);
+                        setAuthorityGateOpen(true);
+                      }}
+                    >
+                      <span aria-hidden="true">👑</span>
+                      <div>
+                        <strong>Answer Setup Questionnaire</strong>
+                        <span>Builds your Authority &amp; tailors the workspace to you</span>
+                      </div>
+                    </button>
                     {starterPresets.map((preset) => (
                       <button
                         key={preset.label}
@@ -3302,6 +3354,28 @@ export default function Workspace() {
                             }}
                           />
                         </div>
+                      ) : q.questionType === "written" ? (
+                        <textarea
+                          id={`ws-auth-custom-${q.id}`}
+                          rows={2}
+                          placeholder={q.customPlaceholder}
+                          value={String(authorityCustom[customKey] ?? "")}
+                          onChange={(e) =>
+                            setAuthorityCustom((prev) => ({ ...prev, [`${q.id}_custom`]: e.target.value }))
+                          }
+                          style={{
+                            width: "100%",
+                            padding: "9px 11px",
+                            borderRadius: "10px",
+                            border: "1px solid var(--line)",
+                            background: "var(--surface)",
+                            color: "var(--text)",
+                            font: "inherit",
+                            fontSize: "0.86rem",
+                            resize: "vertical",
+                            minHeight: "66px",
+                          }}
+                        />
                       ) : (
                         <input
                           id={`ws-auth-custom-${q.id}`}
@@ -3325,7 +3399,11 @@ export default function Workspace() {
                     </div>
 
                     <div style={{ display: "grid", gap: "7px" }}>
-                      <span style={{ fontSize: "0.75rem", color: "var(--muted)" }}>Or pick a quick option:</span>
+                      <span style={{ fontSize: "0.75rem", color: "var(--muted)" }}>
+                        {q.questionType === "written"
+                          ? "Optional quick picks (leave unselected if your written answer covers it):"
+                          : "Open-ended options (click any option):"}
+                      </span>
                       {q.options.map((opt) => {
                         const isSelected = chosen === opt.value;
                         return (
