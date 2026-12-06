@@ -453,6 +453,10 @@ export default function SalesLabView() {
               <span aria-hidden="true">🔌</span>
               <span>Integrations</span>
             </Link>
+            <Link href="/authority" className="backPill">
+              <span aria-hidden="true">👑</span>
+              <span>Authority</span>
+            </Link>
             <Link href="/vault" className="backPill">
               <span aria-hidden="true">🎁</span>
               <span>Vault</span>

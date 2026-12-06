@@ -269,3 +269,39 @@ def test_sales_script_tool_hitl_registration():
     assert out["target_channel"] == "linkedin"
     assert "🚀" in out["hook_variant_a"]
     assert "hourly" not in out["asset_positioning"].lower()
+
+
+def test_authority_intake_and_intersections():
+    client = TestClient(app)
+    token = client.post(
+        "/api/v1/auth/token",
+        data={"username": "ahmed@nu.edu.pk", "password": "founder123"},
+    ).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    res = client.post(
+        "/api/v1/authority/generate",
+        json={
+            "founder_name": "Ahmed",
+            "mcq_answers": {
+                "q1_focus": "WORKFLOW_AUTOMATION",
+                "q2_pair": "data_reports",
+                "q3_proof": "client_work",
+                "q4_channel": "direct_outreach",
+                "q5_hours": "15",
+                "q6_budget": "steady_500",
+            },
+        },
+        headers=headers,
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["category"] == "WORKFLOW_AUTOMATION"
+    assert set(body["intake_breakdown"].keys()) == {"capability", "context", "constraints", "evidence"}
+    assert len(body["capability_clusters"]) >= 1
+    assert len(body["capability_intersections"]) >= 1
+    assert len(body["fig2_handoff_stages"]) == 6
+
+    list_res = client.get("/api/v1/authority", headers=headers)
+    assert list_res.status_code == 200
+    assert list_res.json()["latest"]["authority_id"] == body["authority_id"]

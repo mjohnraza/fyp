@@ -179,3 +179,40 @@ class SalesExperimentRecord(SalesExperimentPayload):
     user_id: str
     created_at: str
     updated_at: str
+
+
+class AuthorityIntakeRequest(BaseModel):
+    authority_id: Optional[str] = None
+    founder_name: str = "Founder"
+    mcq_answers: Dict[str, str] = Field(default_factory=dict)
+    category: Optional[str] = None
+    bio: Optional[str] = None
+    skills_text: Optional[str] = None
+    available_hours: Optional[float] = Field(None, ge=1.0, le=100.0)
+    budget_usd: Optional[float] = Field(None, ge=0.0)
+    time_horizon_months: Optional[int] = Field(None, ge=1, le=60)
+    evidence_note: str = ""
+
+
+class AuthorityProfileRecord(BaseModel):
+    authority_id: str
+    user_id: str
+    authority_title: str
+    authority_statement: str
+    founder_name: str
+    category: str
+    category_label: str
+    bio: str
+    skills_text: str
+    available_hours: float
+    budget_usd: float
+    time_horizon_months: int
+    mcq_answers: Dict[str, str] = Field(default_factory=dict)
+    intake_breakdown: Dict[str, Any] = Field(default_factory=dict)
+    capability_clusters: List[Dict[str, Any]] = Field(default_factory=list)
+    capability_intersections: List[Dict[str, Any]] = Field(default_factory=list)
+    contradictions: List[Dict[str, Any]] = Field(default_factory=list)
+    fig2_handoff_stages: List[Dict[str, str]] = Field(default_factory=list)
+    confidence_score: float = 0.85
+    created_at: str
+    updated_at: str

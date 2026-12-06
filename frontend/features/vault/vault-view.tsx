@@ -105,6 +105,10 @@ export default function VaultView() {
               <span aria-hidden="true">🔌</span>
               <span>Integrations</span>
             </Link>
+            <Link href="/authority" className="backPill">
+              <span aria-hidden="true">👑</span>
+              <span>Authority</span>
+            </Link>
             <Link href="/sales-lab" className="backPill">
               <span aria-hidden="true">🎯</span>
               <span>Sales Page Lab</span>

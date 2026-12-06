@@ -22,7 +22,8 @@ const resourceLinks = [
   { href: "/vault", title: "🎁 Opportunity Vault", text: "Saved chats, memos & notes" },
   { href: "/customers", title: "💖 Serve Your Customers", text: "Pain points, symptoms & root causes" },
   { href: "/integrations", title: "🔌 Integrations", text: "WhatsApp, IG, Telegram, Gmail & more" },
-  { href: "/sales-lab", title: "🎯 Sales Page Lab", text: "Emoji experiments & sales scripts" },
+  { href: "/authority", title: "👑 Authority", text: "Intake breakdown & skill intersections" },
+  { href: "/sales-lab", title: "🎯 Sales Page Lab", text: "Sales messages & outreach copy" },
   { href: "/learning#recall", title: "Flashcards & timer", text: "Practice active recall" },
 ];
 
@@ -133,6 +134,10 @@ export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: bool
             <Link href="/integrations" className="button button-soft nav-preview" onClick={close}>
               <span aria-hidden="true">🔌</span>
               <span>Integrations</span>
+            </Link>
+            <Link href="/authority" className="button button-soft nav-preview" onClick={close}>
+              <span aria-hidden="true">👑</span>
+              <span>Authority</span>
             </Link>
             <Link href="/sales-lab" className="button button-soft nav-preview" onClick={close}>
               <span aria-hidden="true">🎯</span>

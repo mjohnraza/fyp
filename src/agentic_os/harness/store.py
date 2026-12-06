@@ -112,6 +112,31 @@ class HarnessStore:
                     updated_at TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_sales_experiments_user ON sales_experiments(user_id, updated_at DESC);
+
+                CREATE TABLE IF NOT EXISTS authority_profiles (
+                    authority_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    authority_title TEXT NOT NULL,
+                    authority_statement TEXT NOT NULL,
+                    founder_name TEXT NOT NULL DEFAULT 'Founder',
+                    category TEXT NOT NULL DEFAULT 'WORKFLOW_AUTOMATION',
+                    category_label TEXT NOT NULL DEFAULT 'Workflow automation',
+                    bio TEXT NOT NULL DEFAULT '',
+                    skills_text TEXT NOT NULL DEFAULT '',
+                    available_hours REAL NOT NULL DEFAULT 15.0,
+                    budget_usd REAL NOT NULL DEFAULT 500.0,
+                    time_horizon_months INTEGER NOT NULL DEFAULT 6,
+                    mcq_answers_json TEXT NOT NULL DEFAULT '{}',
+                    intake_breakdown_json TEXT NOT NULL DEFAULT '{}',
+                    capability_clusters_json TEXT NOT NULL DEFAULT '[]',
+                    capability_intersections_json TEXT NOT NULL DEFAULT '[]',
+                    contradictions_json TEXT NOT NULL DEFAULT '[]',
+                    fig2_handoff_stages_json TEXT NOT NULL DEFAULT '[]',
+                    confidence_score REAL NOT NULL DEFAULT 0.85,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_authority_profiles_user ON authority_profiles(user_id, updated_at DESC);
                 """
             )
 
@@ -579,3 +604,127 @@ class HarnessStore:
                 (experiment_id, user_id),
             )
             return cur.rowcount > 0
+
+    def _hydrate_authority(self, row: sqlite3.Row) -> Dict[str, Any]:
+        return {
+            "authority_id": row["authority_id"],
+            "user_id": row["user_id"],
+            "authority_title": row["authority_title"],
+            "authority_statement": row["authority_statement"],
+            "founder_name": row["founder_name"],
+            "category": row["category"],
+            "category_label": row["category_label"],
+            "bio": row["bio"],
+            "skills_text": row["skills_text"],
+            "available_hours": float(row["available_hours"]),
+            "budget_usd": float(row["budget_usd"]),
+            "time_horizon_months": int(row["time_horizon_months"]),
+            "mcq_answers": json.loads(row["mcq_answers_json"] or "{}"),
+            "intake_breakdown": json.loads(row["intake_breakdown_json"] or "{}"),
+            "capability_clusters": json.loads(row["capability_clusters_json"] or "[]"),
+            "capability_intersections": json.loads(row["capability_intersections_json"] or "[]"),
+            "contradictions": json.loads(row["contradictions_json"] or "[]"),
+            "fig2_handoff_stages": json.loads(row["fig2_handoff_stages_json"] or "[]"),
+            "confidence_score": float(row["confidence_score"]),
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+        }
+
+    def upsert_authority_profile(
+        self,
+        authority_id: str,
+        user_id: str,
+        data: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        now = datetime.now(timezone.utc).isoformat()
+        with self.connect() as db:
+            existing = db.execute(
+                "SELECT created_at FROM authority_profiles WHERE authority_id = ? AND user_id = ?",
+                (authority_id, user_id),
+            ).fetchone()
+            created_at = existing["created_at"] if existing else now
+            mcq_json = json.dumps(data.get("mcq_answers", {}))
+            intake_json = json.dumps(data.get("intake_breakdown", {}))
+            clusters_json = json.dumps(data.get("capability_clusters", []))
+            inter_json = json.dumps(data.get("capability_intersections", []))
+            contra_json = json.dumps(data.get("contradictions", []))
+            fig2_json = json.dumps(data.get("fig2_handoff_stages", []))
+            if existing:
+                db.execute(
+                    """UPDATE authority_profiles
+                       SET authority_title = ?, authority_statement = ?, founder_name = ?, category = ?,
+                           category_label = ?, bio = ?, skills_text = ?, available_hours = ?,
+                           budget_usd = ?, time_horizon_months = ?, mcq_answers_json = ?,
+                           intake_breakdown_json = ?, capability_clusters_json = ?,
+                           capability_intersections_json = ?, contradictions_json = ?,
+                           fig2_handoff_stages_json = ?, confidence_score = ?, updated_at = ?
+                       WHERE authority_id = ? AND user_id = ?""",
+                    (
+                        data["authority_title"],
+                        data["authority_statement"],
+                        data.get("founder_name", "Founder"),
+                        data.get("category", "WORKFLOW_AUTOMATION"),
+                        data.get("category_label", "Workflow automation"),
+                        data.get("bio", ""),
+                        data.get("skills_text", ""),
+                        float(data.get("available_hours", 15.0)),
+                        float(data.get("budget_usd", 500.0)),
+                        int(data.get("time_horizon_months", 6)),
+                        mcq_json,
+                        intake_json,
+                        clusters_json,
+                        inter_json,
+                        contra_json,
+                        fig2_json,
+                        float(data.get("confidence_score", 0.85)),
+                        now,
+                        authority_id,
+                        user_id,
+                    ),
+                )
+            else:
+                db.execute(
+                    """INSERT INTO authority_profiles
+                       (authority_id, user_id, authority_title, authority_statement, founder_name, category,
+                        category_label, bio, skills_text, available_hours, budget_usd, time_horizon_months,
+                        mcq_answers_json, intake_breakdown_json, capability_clusters_json,
+                        capability_intersections_json, contradictions_json, fig2_handoff_stages_json,
+                        confidence_score, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        authority_id,
+                        user_id,
+                        data["authority_title"],
+                        data["authority_statement"],
+                        data.get("founder_name", "Founder"),
+                        data.get("category", "WORKFLOW_AUTOMATION"),
+                        data.get("category_label", "Workflow automation"),
+                        data.get("bio", ""),
+                        data.get("skills_text", ""),
+                        float(data.get("available_hours", 15.0)),
+                        float(data.get("budget_usd", 500.0)),
+                        int(data.get("time_horizon_months", 6)),
+                        mcq_json,
+                        intake_json,
+                        clusters_json,
+                        inter_json,
+                        contra_json,
+                        fig2_json,
+                        float(data.get("confidence_score", 0.85)),
+                        created_at,
+                        now,
+                    ),
+                )
+            row = db.execute(
+                "SELECT * FROM authority_profiles WHERE authority_id = ? AND user_id = ?",
+                (authority_id, user_id),
+            ).fetchone()
+            return self._hydrate_authority(row)
+
+    def list_authority_profiles(self, user_id: str) -> List[Dict[str, Any]]:
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT * FROM authority_profiles WHERE user_id = ? ORDER BY updated_at DESC",
+                (user_id,),
+            ).fetchall()
+            return [self._hydrate_authority(r) for r in rows]

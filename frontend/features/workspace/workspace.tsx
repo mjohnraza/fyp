@@ -37,6 +37,13 @@ import {
 import { type ChangeEvent, type FormEvent, type KeyboardEvent, Fragment, useEffect, useRef, useState } from "react";
 import { Brand } from "../../components/site-shell";
 import { ColorHouse, ShinyHeart, ThemeToggleButton } from "../../components/theme-toggle";
+import {
+  DEFAULT_MCQ_ANSWERS,
+  fetchLatestAuthority,
+  generateAndSaveAuthority,
+  HUMANIZED_AUTHORITY_MCQS,
+  loadWorkspaceAuthorityPrefill,
+} from "../authority/authority-store";
 import { fetchAllCustomers, syncCustomerToServer, type CustomerProfile } from "../customers/customers-store";
 import { loadVaultItems, upsertVaultItem, type VaultItem } from "../vault/vault-store";
 import ArtifactPanel, {
@@ -373,6 +380,10 @@ export default function Workspace() {
   const [agentArtifactTab, setAgentArtifactTab] = useState<AgentArtifactTab>("outputs");
 
   const [constraintsOpen, setConstraintsOpen] = useState(false);
+  const [authorityGateOpen, setAuthorityGateOpen] = useState(false);
+  const [authorityStepIdx, setAuthorityStepIdx] = useState(0);
+  const [authorityAnswers, setAuthorityAnswers] = useState<Record<string, string>>(DEFAULT_MCQ_ANSWERS);
+  const [authoritySaving, setAuthoritySaving] = useState(false);
   const [connectorsOpen, setConnectorsOpen] = useState(false);
   const [skillsList, setSkillsList] = useState<SkillSummary[]>([]);
   const [toolsList, setToolsList] = useState<ToolSummary[]>([]);
@@ -562,6 +573,64 @@ export default function Workspace() {
 
     return () => controller.abort();
   }, [categoryAttempt, signedIn]);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    const prefill = loadWorkspaceAuthorityPrefill();
+    const url = new URL(window.location.href);
+    const fromAuthority = url.searchParams.get("from") === "authority";
+
+    if (fromAuthority && prefill) {
+      setProfile((prev) => ({
+        ...prev,
+        founder_name: prefill.founder_name || prev.founder_name,
+        bio: prefill.bio || prev.bio,
+        skills_text: prefill.skills_text || prev.skills_text,
+        category: prefill.category || prev.category,
+        available_hours: prefill.available_hours || prev.available_hours,
+        budget_usd: prefill.budget_usd ?? prev.budget_usd,
+        time_horizon_months: prefill.time_horizon_months || prev.time_horizon_months,
+      }));
+      url.searchParams.delete("from");
+      window.history.replaceState(null, "", url);
+      return;
+    }
+
+    const doneFlag = window.localStorage.getItem("agentic-os:authority:onboarding-done");
+    if (doneFlag === "1") {
+      if (prefill && !profile.skills_text.trim()) {
+        setProfile((prev) => ({
+          ...prev,
+          founder_name: prefill.founder_name || prev.founder_name,
+          bio: prefill.bio || prev.bio,
+          skills_text: prefill.skills_text || prev.skills_text,
+          category: prefill.category || prev.category,
+          available_hours: prefill.available_hours || prev.available_hours,
+          budget_usd: prefill.budget_usd ?? prev.budget_usd,
+          time_horizon_months: prefill.time_horizon_months || prev.time_horizon_months,
+        }));
+      }
+      return;
+    }
+
+    void fetchLatestAuthority().then((latest) => {
+      if (latest) {
+        window.localStorage.setItem("agentic-os:authority:onboarding-done", "1");
+        setProfile((prev) => ({
+          ...prev,
+          founder_name: latest.founder_name || prev.founder_name,
+          bio: latest.bio || prev.bio,
+          skills_text: latest.skills_text || prev.skills_text,
+          category: latest.category || prev.category,
+          available_hours: latest.available_hours || prev.available_hours,
+          budget_usd: latest.budget_usd ?? prev.budget_usd,
+          time_horizon_months: latest.time_horizon_months || prev.time_horizon_months,
+        }));
+      } else {
+        setAuthorityGateOpen(true);
+      }
+    });
+  }, [signedIn]);
 
   useEffect(() => {
     if (!constraintsOpen && !connectorsOpen && !mentionOpen) return;
@@ -1863,6 +1932,10 @@ export default function Workspace() {
             <span aria-hidden="true">🔌</span>
             <span>Integrations</span>
           </Link>
+          <Link href="/authority" className={styles.sidebarNavLink}>
+            <span aria-hidden="true">👑</span>
+            <span>Authority</span>
+          </Link>
           <Link href="/sales-lab" className={styles.sidebarNavLink}>
             <span aria-hidden="true">🎯</span>
             <span>Sales Page Lab</span>
@@ -2013,6 +2086,10 @@ export default function Workspace() {
               <Link href="/integrations" className={styles.topBarBtn} title="Toggle WhatsApp, Instagram, Telegram, Gmail, Substack, Reddit & LinkedIn">
                 <span aria-hidden="true">🔌</span>
                 <span>Integrations</span>
+              </Link>
+              <Link href="/authority" className={styles.topBarBtn} title="Set up founder authority, intake breakdown & capability intersections">
+                <span aria-hidden="true">👑</span>
+                <span>Authority</span>
               </Link>
               <Link href="/sales-lab" className={styles.topBarBtn} title="Refine Sales Emoji Experiments & generate compounding-asset sales scripts">
                 <span aria-hidden="true">🎯</span>
@@ -3008,6 +3085,167 @@ export default function Workspace() {
                   </div>
                 </>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Initial Pre-Workspace Authority Setup Questionnaire (Humanized MCQs) */}
+      {authorityGateOpen && (
+        <div
+          className={styles.modalBackdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="authority-gate-title"
+        >
+          <div className={styles.modalCard} style={{ maxWidth: "560px" }}>
+            <div className={styles.modalHeader}>
+              <h2 id="authority-gate-title">👑 Quick Authority Setup</h2>
+              <button
+                type="button"
+                className={styles.iconButton}
+                onClick={() => {
+                  window.localStorage.setItem("agentic-os:authority:onboarding-done", "1");
+                  setAuthorityGateOpen(false);
+                }}
+                aria-label="Skip setup for now"
+                title="Skip for now"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className={styles.modalBody} style={{ display: "grid", gap: "14px" }}>
+              <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--muted)" }}>
+                Answer six short questions before starting. This sets up your Authority page, skill intersections, and
+                workspace inputs automatically.
+              </p>
+
+              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                {HUMANIZED_AUTHORITY_MCQS.map((q, idx) => (
+                  <button
+                    key={q.id}
+                    type="button"
+                    className={`${styles.chipButton} ${authorityStepIdx === idx ? styles.chipButtonActive : ""}`}
+                    onClick={() => setAuthorityStepIdx(idx)}
+                  >
+                    {idx + 1}. {q.pillar}
+                  </button>
+                ))}
+              </div>
+
+              {(() => {
+                const q = HUMANIZED_AUTHORITY_MCQS[authorityStepIdx] ?? HUMANIZED_AUTHORITY_MCQS[0];
+                const chosen = authorityAnswers[q.id];
+                return (
+                  <div style={{ display: "grid", gap: "9px" }}>
+                    <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "#9e3d28" }}>
+                      Question {authorityStepIdx + 1} of {HUMANIZED_AUTHORITY_MCQS.length} · {q.pillar}
+                    </div>
+                    <strong style={{ fontSize: "1rem" }}>{q.question}</strong>
+                    <div style={{ display: "grid", gap: "8px" }}>
+                      {q.options.map((opt) => {
+                        const isSelected = chosen === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => {
+                              setAuthorityAnswers((prev) => ({ ...prev, [q.id]: opt.value }));
+                              if (authorityStepIdx < HUMANIZED_AUTHORITY_MCQS.length - 1) {
+                                setAuthorityStepIdx((i) => i + 1);
+                              }
+                            }}
+                            style={{
+                              textAlign: "left",
+                              padding: "10px 13px",
+                              borderRadius: "12px",
+                              border: isSelected ? "1.5px solid #a93f32" : "1px solid var(--line)",
+                              background: isSelected ? "rgba(180, 78, 60, 0.12)" : "var(--surface)",
+                              cursor: "pointer",
+                              display: "grid",
+                              gap: "2px",
+                            }}
+                          >
+                            <strong style={{ fontSize: "0.87rem" }}>{opt.label}</strong>
+                            <span style={{ fontSize: "0.77rem", color: "var(--muted)" }}>{opt.hint}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap", paddingTop: "6px" }}>
+                <button
+                  type="button"
+                  className="button button-outline"
+                  style={{ minHeight: "36px" }}
+                  onClick={() => {
+                    window.localStorage.setItem("agentic-os:authority:onboarding-done", "1");
+                    setAuthorityGateOpen(false);
+                  }}
+                >
+                  Skip for now
+                </button>
+
+                <div style={{ display: "flex", gap: "8px" }}>
+                  {authorityStepIdx > 0 && (
+                    <button
+                      type="button"
+                      className="button button-outline"
+                      style={{ minHeight: "36px" }}
+                      onClick={() => setAuthorityStepIdx((i) => i - 1)}
+                    >
+                      Previous
+                    </button>
+                  )}
+                  {authorityStepIdx < HUMANIZED_AUTHORITY_MCQS.length - 1 ? (
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      style={{ minHeight: "36px" }}
+                      onClick={() => setAuthorityStepIdx((i) => i + 1)}
+                    >
+                      Next question
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      style={{ minHeight: "36px" }}
+                      disabled={authoritySaving}
+                      onClick={async () => {
+                        setAuthoritySaving(true);
+                        try {
+                          const generated = await generateAndSaveAuthority({
+                            founder_name: profile.founder_name || user?.full_name || "Founder",
+                            mcq_answers: authorityAnswers,
+                          });
+                          setProfile((prev) => ({
+                            ...prev,
+                            founder_name: generated.founder_name || prev.founder_name,
+                            bio: generated.bio || prev.bio,
+                            skills_text: generated.skills_text || prev.skills_text,
+                            category: generated.category || prev.category,
+                            available_hours: generated.available_hours || prev.available_hours,
+                            budget_usd: generated.budget_usd ?? prev.budget_usd,
+                            time_horizon_months: generated.time_horizon_months || prev.time_horizon_months,
+                          }));
+                        } catch {
+                          // Even offline, save flag cleanly so user enters workspace
+                        } finally {
+                          window.localStorage.setItem("agentic-os:authority:onboarding-done", "1");
+                          setAuthoritySaving(false);
+                          setAuthorityGateOpen(false);
+                        }
+                      }}
+                    >
+                      {authoritySaving ? "Setting up..." : "👑 Build Authority & Enter Workspace"}
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         </div>

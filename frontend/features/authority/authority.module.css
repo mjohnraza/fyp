@@ -1,0 +1,531 @@
+.page {
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse 68% 42% at 10% 0%, #f9e4d8 0%, transparent 62%),
+    radial-gradient(ellipse 55% 40% at 92% 14%, #f4dce3 0%, transparent 60%),
+    #fbf5f0;
+  color: var(--text);
+}
+
+.shell {
+  width: min(74rem, calc(100% - 2.4rem));
+  margin-inline: auto;
+  padding-block: clamp(20px, 3vw, 36px) 64px;
+}
+
+.header {
+  display: grid;
+  gap: 12px;
+  padding: 22px 24px;
+  border-radius: 20px;
+  border: 1px solid #ecd5c8;
+  background: linear-gradient(135deg, #fffaf6 0%, #f8ece4 100%);
+  box-shadow: 0 12px 30px #7c384510;
+  margin-bottom: 18px;
+}
+
+.headerTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #fdeae0;
+  border: 1px solid #f0c9b7;
+  font-size: 0.78rem;
+  font-weight: 720;
+  color: #9e3d28;
+}
+
+.header h1 {
+  margin: 8px 0 4px;
+  font-size: clamp(1.65rem, 3vw, 2.35rem);
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  font-weight: 680;
+}
+
+.header p {
+  color: #6b5851;
+  max-width: 58ch;
+  font-size: 0.94rem;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.statPill {
+  padding: 9px 14px;
+  border-radius: 13px;
+  border: 1px solid #e9d1c5;
+  background: #fffdfb;
+  min-width: 102px;
+  display: grid;
+  gap: 2px;
+}
+
+.statPill small {
+  font-size: 0.71rem;
+  color: #7d675f;
+  font-weight: 660;
+}
+
+.statPill strong {
+  font-size: 1.15rem;
+  font-weight: 760;
+  color: #963927;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  border-radius: 18px;
+  border: 1px solid #ead6cb;
+  background: linear-gradient(160deg, #fffdfb 0%, #fbf2ec 100%);
+  box-shadow: 0 10px 26px #7c38450c;
+  overflow: hidden;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #f0dfd5;
+}
+
+.cardHeader h2 {
+  font-size: 1.04rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.cardBody {
+  padding: 18px 20px;
+  display: grid;
+  gap: 14px;
+}
+
+.categoryQuickRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.quickPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #e5cfc4;
+  background: #fffdfb;
+  color: #4f3d37;
+  font-size: 0.8rem;
+  font-weight: 630;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.quickPill:hover {
+  transform: translateY(-2px);
+  border-color: #c27865;
+}
+
+.quickPillActive {
+  border-color: #a93f32;
+  background: #fdeae1;
+  color: #7d281c;
+}
+
+.mcqCard {
+  border-radius: 14px;
+  border: 1px solid #ead5ca;
+  background: #fffdfb;
+  overflow: hidden;
+}
+
+.mcqTrigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+
+.mcqTrigger:hover {
+  background: #fdf3ec;
+}
+
+.mcqQText {
+  display: grid;
+  gap: 2px;
+}
+
+.mcqQText small {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #9e3d28;
+}
+
+.mcqQText strong {
+  font-size: 0.88rem;
+  font-weight: 660;
+  color: #2f2320;
+}
+
+.mcqAnswerBadge {
+  font-size: 0.74rem;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f9e9e0;
+  color: #8b3626;
+  max-width: 145px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mcqOptions {
+  padding: 8px 14px 14px;
+  border-top: 1px solid #f2e2d9;
+  display: grid;
+  gap: 7px;
+}
+
+.mcqOptionBtn {
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1px solid #e7d3c8;
+  background: #fdfaf8;
+  cursor: pointer;
+  display: grid;
+  gap: 2px;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.mcqOptionBtn:hover {
+  transform: translateY(-1px);
+  border-color: #c27865;
+}
+
+.mcqOptionActive {
+  border-color: #a93f32;
+  background: #fdece3;
+}
+
+.mcqOptionBtn strong {
+  font-size: 0.83rem;
+  color: #2f2320;
+}
+
+.mcqOptionBtn small {
+  font-size: 0.74rem;
+  color: #776259;
+}
+
+.field {
+  display: grid;
+  gap: 5px;
+}
+
+.field label {
+  font-size: 0.79rem;
+  font-weight: 680;
+  color: #5c4942;
+}
+
+.input {
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 11px;
+  border: 1px solid #e5cfc4;
+  background: #fffefd;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+}
+
+.actionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  align-items: center;
+}
+
+.primaryBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 12px;
+  border: 1px solid #963327;
+  background: linear-gradient(135deg, #b34232 0%, #8f2d21 100%);
+  color: #ffffff;
+  font-weight: 660;
+  font-size: 0.85rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.primaryBtn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px #96332733;
+}
+
+.softBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 11px;
+  border: 1px solid #e3cbc0;
+  background: #fffdfb;
+  color: #4b3934;
+  font-weight: 620;
+  font-size: 0.82rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.softBtn:hover {
+  transform: translateY(-2px);
+  border-color: #c27c68;
+}
+
+.heroBox {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid #ecd4c6;
+  background: #fdf2ea;
+  display: grid;
+  gap: 6px;
+}
+
+.heroBox h3 {
+  font-size: 1rem;
+  margin: 0;
+  color: #8f3023;
+}
+
+.heroBox p {
+  margin: 0;
+  font-size: 0.87rem;
+  line-height: 1.5;
+  color: #4b3933;
+}
+
+.intakeGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .intakeGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.intakeCard {
+  padding: 12px 13px;
+  border-radius: 13px;
+  border: 1px solid #ead5ca;
+  background: #fffdfb;
+  display: grid;
+  gap: 6px;
+}
+
+.intakeCard h4 {
+  font-size: 0.82rem;
+  font-weight: 730;
+  color: #9a3b2a;
+  margin: 0;
+}
+
+.intakeCard p {
+  margin: 0;
+  font-size: 0.81rem;
+  line-height: 1.44;
+  color: #54423b;
+}
+
+.chipList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #faece4;
+  border: 1px solid #edd3c6;
+  font-size: 0.74rem;
+  color: #7c3024;
+  font-weight: 600;
+}
+
+.intersectionCard {
+  padding: 12px 14px;
+  border-radius: 13px;
+  border: 1px solid #ead5ca;
+  background: #fffdfb;
+  display: grid;
+  gap: 5px;
+}
+
+.intersectionTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.intersectionTop strong {
+  font-size: 0.86rem;
+  color: #2f2320;
+}
+
+.scoreTag {
+  font-size: 0.73rem;
+  font-weight: 720;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fdeae1;
+  color: #8f3124;
+}
+
+.stageList {
+  display: grid;
+  gap: 7px;
+}
+
+.stageRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  border: 1px solid #ead6cb;
+  background: #fffdfb;
+  font-size: 0.81rem;
+}
+
+.notice {
+  padding: 8px 12px;
+  border-radius: 11px;
+  border: 1px solid #dfbfa9;
+  background: #fff4ec;
+  color: #823121;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* Dark theme harmonization */
+:global(html[data-theme="dark"]) .page {
+  background:
+    radial-gradient(ellipse 68% 42% at 10% 0%, #2a1816 0%, transparent 62%),
+    radial-gradient(ellipse 55% 40% at 92% 14%, #25151e 0%, transparent 60%),
+    #110f0e;
+}
+
+:global(html[data-theme="dark"]) .header,
+:global(html[data-theme="dark"]) .card {
+  background: linear-gradient(155deg, #1b1716 0%, #151211 100%);
+  border-color: #362a26;
+  box-shadow: 0 14px 32px #00000044;
+}
+
+:global(html[data-theme="dark"]) .cardHeader,
+:global(html[data-theme="dark"]) .mcqOptions {
+  border-color: #2e2420;
+}
+
+:global(html[data-theme="dark"]) .mcqTrigger:hover {
+  background: #231c1a;
+}
+
+:global(html[data-theme="dark"]) .statPill,
+:global(html[data-theme="dark"]) .quickPill,
+:global(html[data-theme="dark"]) .mcqCard,
+:global(html[data-theme="dark"]) .mcqOptionBtn,
+:global(html[data-theme="dark"]) .intakeCard,
+:global(html[data-theme="dark"]) .intersectionCard,
+:global(html[data-theme="dark"]) .stageRow,
+:global(html[data-theme="dark"]) .softBtn,
+:global(html[data-theme="dark"]) .input {
+  background: #171312;
+  border-color: #382b27;
+  color: #f3eae6;
+}
+
+:global(html[data-theme="dark"]) .header p,
+:global(html[data-theme="dark"]) .mcqOptionBtn small,
+:global(html[data-theme="dark"]) .intakeCard p,
+:global(html[data-theme="dark"]) .heroBox p,
+:global(html[data-theme="dark"]) .field label,
+:global(html[data-theme="dark"]) .statPill small {
+  color: #cbb8b0;
+}
+
+:global(html[data-theme="dark"]) .mcqQText strong,
+:global(html[data-theme="dark"]) .mcqOptionBtn strong,
+:global(html[data-theme="dark"]) .intersectionTop strong {
+  color: #f5ece8;
+}
+
+:global(html[data-theme="dark"]) .kicker,
+:global(html[data-theme="dark"]) .quickPillActive,
+:global(html[data-theme="dark"]) .mcqAnswerBadge,
+:global(html[data-theme="dark"]) .mcqOptionActive,
+:global(html[data-theme="dark"]) .heroBox,
+:global(html[data-theme="dark"]) .chip,
+:global(html[data-theme="dark"]) .scoreTag,
+:global(html[data-theme="dark"]) .notice {
+  background: #2b1a16;
+  border-color: #5c3329;
+  color: #f7c7b7;
+}
+
+:global(html[data-theme="dark"]) .statPill strong,
+:global(html[data-theme="dark"]) .mcqQText small,
+:global(html[data-theme="dark"]) .heroBox h3,
+:global(html[data-theme="dark"]) .intakeCard h4 {
+  color: #f29a85;
+}

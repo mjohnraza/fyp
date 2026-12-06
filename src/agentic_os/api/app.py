@@ -13,8 +13,10 @@ from src.agentic_os.runtime.skill_loader import SkillLoader
 from src.agentic_os.runtime.tool_registry import ToolRegistry
 from src.agentic_os.runtime.skill_agents import OpportunityCoordinatorAgent
 from src.agentic_os.auth import auth_router, get_current_user, PublicUser
+from src.agentic_os.agents.authority import AuthorityBuilderAgent
 from src.agentic_os.agents.sales_script import SalesScriptGeneratorAgent
 from src.agentic_os.harness import (
+    AuthorityIntakeRequest,
     CustomerProfilePayload,
     HarnessReplyUpdateRequest,
     HarnessRunRequest,
@@ -340,6 +342,41 @@ def remove_sales_experiment(
     if not deleted:
         raise HTTPException(status_code=404, detail="Sales experiment not found.")
     return {"deleted": True, "experiment_id": experiment_id}
+
+
+@app.get("/api/v1/authority")
+def list_authority_profiles(
+    current_user: PublicUser = Security(get_current_user, scopes=["pipeline:run"]),
+):
+    items = harness_router_engine.store.list_authority_profiles(user_id=current_user.user_id)
+    return {"latest": items[0] if items else None, "items": items}
+
+
+@app.post("/api/v1/authority/generate")
+def generate_authority_profile(
+    req: AuthorityIntakeRequest,
+    current_user: PublicUser = Security(get_current_user, scopes=["pipeline:run"]),
+):
+    import uuid
+
+    builder = AuthorityBuilderAgent()
+    artifact = builder.build_authority(
+        founder_name=req.founder_name or current_user.username or "Founder",
+        mcq_answers=req.mcq_answers,
+        category_override=req.category,
+        bio_override=req.bio,
+        skills_override=req.skills_text,
+        available_hours_override=req.available_hours,
+        budget_usd_override=req.budget_usd,
+        time_horizon_override=req.time_horizon_months,
+        evidence_note=req.evidence_note,
+    )
+    auth_id = req.authority_id or f"auth-{uuid.uuid4().hex[:10]}"
+    return harness_router_engine.store.upsert_authority_profile(
+        authority_id=auth_id,
+        user_id=current_user.user_id,
+        data=artifact.model_dump(),
+    )
 
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent.parent

@@ -1,5 +1,7 @@
 from src.agentic_os.harness.beacon import AgentBeaconLogger
 from src.agentic_os.harness.protocol import (
+    AuthorityIntakeRequest,
+    AuthorityProfileRecord,
     CustomerProfilePayload,
     CustomerProfileRecord,
     HarnessBeaconEntry,
