@@ -12,6 +12,7 @@ from src.agentic_os.graph.dual_graph import DualGraphTranslationLayer
 from src.agentic_os.agents.offer_diagnosis import OfferDiagnosisAgent
 from src.agentic_os.agents.product_suite import ProductSuiteGenerationAgent
 from src.agentic_os.agents.image_generator import OfferVisualGeneratorAgent
+from src.agentic_os.agents.sales_script import SalesScriptGeneratorAgent
 from src.agentic_os.orchestrator.confidence import ConfidenceEvaluator
 
 
@@ -63,6 +64,7 @@ class ToolRegistry:
         hitl_mcp_tools = {
             "generate_founder_decision_memo": "High-commitment action: requires explicit founder checkpoint approval (confirm_checkpoint=True) & Kelly-sizing sign-off before unlocking memo.",
             "generate_image": "Visual asset generation uses Small Hugging Face models (SmolLM-135M + BK-SDM-Tiny / HF Inference) grounded in offer & skills and requires founder approval.",
+            "generate_sales_script": "Outbound sales script & emoji experiment generation crafts buyer-facing messaging and requires founder checkpoint approval before saving or sending.",
         }
         count = 0
         for t in mcp_tools:
@@ -89,6 +91,7 @@ class ToolRegistry:
         offer_agent = OfferDiagnosisAgent()
         suite_agent = ProductSuiteGenerationAgent()
         visual_agent = OfferVisualGeneratorAgent()
+        sales_agent = SalesScriptGeneratorAgent()
 
         self.register_tool(
             name="ingest_profile",
@@ -234,6 +237,45 @@ class ToolRegistry:
             ).model_dump(),
             requires_human_in_the_loop=True,
             hitl_reason="Generating visual concept assets uses small Hugging Face models based on your offer & skills and requires founder approval before processing.",
+        )
+
+        self.register_tool(
+            name="generate_sales_script",
+            description="HITL: Generate a Sales Emoji Experiment and Power-4 compounding-asset sales script linked to Serve Your Customers & Integrations.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "founder_name": {"type": "string", "default": "Founder"},
+                    "customer_name": {"type": "string", "default": ""},
+                    "company": {"type": "string", "default": ""},
+                    "category": {"type": "string", "default": "WORKFLOW_AUTOMATION"},
+                    "pain_point": {"type": "string", "default": ""},
+                    "symptoms": {"type": "string", "default": ""},
+                    "root_cause": {"type": "string", "default": ""},
+                    "solution_offer": {"type": "string", "default": ""},
+                    "skills_text": {"type": "string"},
+                    "target_channel": {"type": "string", "default": "whatsapp"},
+                    "emoji_preset": {"type": "string", "default": "pain_mirror"},
+                    "custom_emojis": {"type": "string", "default": ""}
+                },
+                "required": ["category", "skills_text"]
+            },
+            handler=lambda args: sales_agent.generate(
+                founder_name=args.get("founder_name", "Founder"),
+                customer_name=args.get("customer_name", ""),
+                company=args.get("company", ""),
+                category=args.get("category", "WORKFLOW_AUTOMATION"),
+                pain_point=args.get("pain_point", ""),
+                symptoms=args.get("symptoms", ""),
+                root_cause=args.get("root_cause", ""),
+                solution_offer=args.get("solution_offer", ""),
+                skills_text=args.get("skills_text", "python, fastapi, n8n"),
+                target_channel=args.get("target_channel", "whatsapp"),
+                emoji_preset=args.get("emoji_preset", "pain_mirror"),
+                custom_emojis=args.get("custom_emojis", ""),
+            ).model_dump(),
+            requires_human_in_the_loop=True,
+            hitl_reason="Generating buyer-facing sales scripts and emoji experiments requires founder approval before publishing to Serve Your Customers & outreach channels.",
         )
 
     def _run_dual_graph(self, args, profiler, decomp, retriever, extractor, dual_graph):

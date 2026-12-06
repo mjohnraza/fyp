@@ -13,6 +13,7 @@ from src.agentic_os.graph.dual_graph import DualGraphTranslationLayer
 from src.agentic_os.agents.offer_diagnosis import OfferDiagnosisAgent
 from src.agentic_os.agents.product_suite import ProductSuiteGenerationAgent
 from src.agentic_os.agents.image_generator import OfferVisualGeneratorAgent
+from src.agentic_os.agents.sales_script import SalesScriptGeneratorAgent
 from src.agentic_os.orchestrator.pipeline import MasterOrchestrator
 
 TOOLS = [
@@ -117,6 +118,28 @@ TOOLS = [
             },
             "required": ["category", "skills_text"]
         }
+    },
+    {
+        "name": "generate_sales_script",
+        "description": "HITL: Generates a Sales Emoji Experiment (Variant A/B hooks, emoji palette, objection handlers) and Power-4 compounding-asset sales script ready for Serve Your Customers & Integrations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "founder_name": {"type": "string", "default": "Founder"},
+                "customer_name": {"type": "string", "default": ""},
+                "company": {"type": "string", "default": ""},
+                "category": {"type": "string", "default": "WORKFLOW_AUTOMATION"},
+                "pain_point": {"type": "string", "default": ""},
+                "symptoms": {"type": "string", "default": ""},
+                "root_cause": {"type": "string", "default": ""},
+                "solution_offer": {"type": "string", "default": ""},
+                "skills_text": {"type": "string"},
+                "target_channel": {"type": "string", "default": "whatsapp"},
+                "emoji_preset": {"type": "string", "default": "pain_mirror"},
+                "custom_emojis": {"type": "string", "default": ""}
+            },
+            "required": ["category", "skills_text"]
+        }
     }
 ]
 
@@ -204,6 +227,24 @@ def handle_tool_call(name: str, arguments: Dict[str, Any]) -> Any:
             skills_text=arguments.get("skills_text", "python, fastapi, n8n"),
             category=arguments.get("category", "WORKFLOW_AUTOMATION"),
             prompt_override=arguments.get("prompt_override"),
+        )
+        return res.model_dump()
+
+    elif name == "generate_sales_script":
+        sales_agent = SalesScriptGeneratorAgent()
+        res = sales_agent.generate(
+            founder_name=arguments.get("founder_name", "Founder"),
+            customer_name=arguments.get("customer_name", ""),
+            company=arguments.get("company", ""),
+            category=arguments.get("category", "WORKFLOW_AUTOMATION"),
+            pain_point=arguments.get("pain_point", ""),
+            symptoms=arguments.get("symptoms", ""),
+            root_cause=arguments.get("root_cause", ""),
+            solution_offer=arguments.get("solution_offer", ""),
+            skills_text=arguments.get("skills_text", "python, fastapi, n8n"),
+            target_channel=arguments.get("target_channel", "whatsapp"),
+            emoji_preset=arguments.get("emoji_preset", "pain_mirror"),
+            custom_emojis=arguments.get("custom_emojis", ""),
         )
         return res.model_dump()
 

@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowLeft, ChevronDown, ChevronRight, Compass, Menu, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Compass, Menu, X } from "lucide-react";
 import { ShinyHeart, ThemeToggleButton } from "./theme-toggle";
 
 const productLinks = [
@@ -23,6 +22,7 @@ const resourceLinks = [
   { href: "/vault", title: "🎁 Opportunity Vault", text: "Saved chats, memos & notes" },
   { href: "/customers", title: "💖 Serve Your Customers", text: "Pain points, symptoms & root causes" },
   { href: "/integrations", title: "🔌 Integrations", text: "WhatsApp, IG, Telegram, Gmail & more" },
+  { href: "/sales-lab", title: "🎯 Sales Page Lab", text: "Emoji experiments & sales scripts" },
   { href: "/learning#recall", title: "Flashcards & timer", text: "Practice active recall" },
 ];
 
@@ -45,7 +45,6 @@ function sectionHref(href: string, isLanding: boolean) {
 }
 
 export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: boolean; isLanding?: boolean }) {
-  const router = useRouter();
   const menuButton = useRef<HTMLButtonElement>(null);
   const groupButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -126,20 +125,6 @@ export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: bool
         <ThemeToggleButton className="backPill" />
         {!isLanding ? (
           <>
-            <button
-              type="button"
-              className="button button-outline"
-              onClick={() => {
-                if (typeof window !== "undefined" && window.history.length > 1) {
-                  router.back();
-                } else {
-                  router.push("/app");
-                }
-              }}
-            >
-              <ArrowLeft size={14} aria-hidden="true" />
-              <span>Back</span>
-            </button>
             <Link href="/vault" className="button button-soft nav-preview" onClick={close}>🎁 Vault</Link>
             <Link href="/customers" className="button button-soft nav-preview" onClick={close}>
               <ShinyHeart size={14} />
@@ -148,6 +133,10 @@ export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: bool
             <Link href="/integrations" className="button button-soft nav-preview" onClick={close}>
               <span aria-hidden="true">🔌</span>
               <span>Integrations</span>
+            </Link>
+            <Link href="/sales-lab" className="button button-soft nav-preview" onClick={close}>
+              <span aria-hidden="true">🎯</span>
+              <span>Sales Page Lab</span>
             </Link>
             <Link href="/app" className="button button-primary nav-cta" aria-label="Back to workspace" onClick={close}>
               <span>Workspace</span>

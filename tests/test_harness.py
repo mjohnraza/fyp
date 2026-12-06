@@ -184,3 +184,88 @@ def test_harness_api_endpoints_end_to_end():
     assert r_int_on.status_code == 200
     assert r_int_on.json()["enabled"] is True
     assert r_int_on.json()["handle"] == "+923001234567"
+
+    # Sales Page Lab generation & persistence endpoints
+    r_sales_gen = client.post(
+        "/api/v1/sales-lab/generate",
+        json={
+            "founder_name": "Ahmed",
+            "customer_name": "Sara Ali",
+            "company": "FinSync Ops",
+            "category": "WORKFLOW_AUTOMATION",
+            "pain_point": "Losing enterprise leads when Zapier sync silently fails overnight.",
+            "symptoms": "10+ hrs/week manual CSV reconciliation.",
+            "root_cause": "Lack of idempotent retry queue.",
+            "solution_offer": "Self-Healing Workflow Asset Kit",
+            "skills_text": "python, fastapi, n8n",
+            "target_channel": "whatsapp",
+            "emoji_preset": "pain_mirror",
+            "custom_emojis": "🎯 ⚡ 🛠️",
+        },
+        headers=headers,
+    )
+    assert r_sales_gen.status_code == 200
+    gen_body = r_sales_gen.json()
+    assert "🎯" in gen_body["hook_variant_a"]
+    assert "Self-Healing Workflow Asset Kit" in gen_body["full_sales_script"]
+    assert "price" in gen_body["objection_handlers"]
+
+    r_sales_save = client.post(
+        "/api/v1/sales-lab/experiments",
+        json={
+            "experiment_id": "exp-test-1",
+            "experiment_title": gen_body["experiment_title"],
+            "customer_name": "Sara Ali",
+            "company": "FinSync Ops",
+            "category": "WORKFLOW_AUTOMATION",
+            "target_channel": "whatsapp",
+            "emoji_preset": "pain_mirror",
+            "custom_emojis": gen_body["custom_emojis"],
+            "active_variant": "A",
+            "hook_variant_a": gen_body["hook_variant_a"],
+            "hook_variant_b": gen_body["hook_variant_b"],
+            "full_sales_script": gen_body["full_sales_script"],
+            "call_to_action": gen_body["call_to_action"],
+            "objection_handlers": gen_body["objection_handlers"],
+            "asset_positioning": gen_body["asset_positioning"],
+            "channel_fit_note": gen_body["channel_fit_note"],
+            "recommended_tone": gen_body["recommended_tone"],
+            "skills_used": gen_body["skills_used"],
+        },
+        headers=headers,
+    )
+    assert r_sales_save.status_code == 200
+    assert r_sales_save.json()["experiment_id"] == "exp-test-1"
+
+    r_sales_list = client.get("/api/v1/sales-lab/experiments", headers=headers)
+    assert r_sales_list.status_code == 200
+    assert any(e["experiment_id"] == "exp-test-1" for e in r_sales_list.json())
+
+    r_sales_del = client.delete("/api/v1/sales-lab/experiments/exp-test-1", headers=headers)
+    assert r_sales_del.status_code == 200
+    assert r_sales_del.json()["deleted"] is True
+
+
+def test_sales_script_tool_hitl_registration():
+    from src.agentic_os.runtime.tool_registry import ToolRegistry
+
+    reg = ToolRegistry(attach_mcp=True)
+    tool = reg.get_tool("generate_sales_script")
+    assert tool is not None
+    assert tool.requires_human_in_the_loop is True
+
+    out = reg.execute(
+        "generate_sales_script",
+        {
+            "founder_name": "Ahmed",
+            "customer_name": "Bilal",
+            "category": "WORKFLOW_AUTOMATION",
+            "pain_point": "Manual invoice reconciliation delays cashflow",
+            "skills_text": "python, fastapi, n8n",
+            "target_channel": "linkedin",
+            "emoji_preset": "founder_story",
+        },
+    )
+    assert out["target_channel"] == "linkedin"
+    assert "🚀" in out["hook_variant_a"]
+    assert "hourly" not in out["asset_positioning"].lower()

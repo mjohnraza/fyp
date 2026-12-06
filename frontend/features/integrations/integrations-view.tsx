@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, PlugZap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CHANNELS_META, ChannelSymbol, type ChannelId } from "../../components/channel-icons";
@@ -16,7 +15,6 @@ import {
 import styles from "./integrations.module.css";
 
 export default function IntegrationsView() {
-  const router = useRouter();
   const [settings, setSettings] = useState<IntegrationSetting[]>(() => loadLocalIntegrations());
   const [savedChannel, setSavedChannel] = useState<ChannelId>();
 
@@ -67,20 +65,6 @@ export default function IntegrationsView() {
       <main id="main" className={styles.shell}>
         <div className="topBackBar">
           <div className="backPillGroup">
-            <button
-              type="button"
-              className="backPill"
-              onClick={() => {
-                if (typeof window !== "undefined" && window.history.length > 1) {
-                  router.back();
-                } else {
-                  router.push("/app");
-                }
-              }}
-            >
-              <ArrowLeft size={14} aria-hidden="true" />
-              <span>Back</span>
-            </button>
             <Link href="/app" className="backPill">
               <ArrowLeft size={14} aria-hidden="true" />
               <span>Back to Workspace</span>
@@ -88,6 +72,10 @@ export default function IntegrationsView() {
             <Link href="/customers" className="backPill">
               <ShinyHeart size={14} />
               <span>Serve Your Customers</span>
+            </Link>
+            <Link href="/sales-lab" className="backPill">
+              <span aria-hidden="true">🎯</span>
+              <span>Sales Page Lab</span>
             </Link>
             <Link href="/vault" className="backPill">
               <span aria-hidden="true">🎁</span>

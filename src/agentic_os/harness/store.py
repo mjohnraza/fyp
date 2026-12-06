@@ -85,6 +85,33 @@ class HarnessStore:
                     updated_at TEXT NOT NULL,
                     PRIMARY KEY (user_id, channel)
                 );
+
+                CREATE TABLE IF NOT EXISTS sales_experiments (
+                    experiment_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    customer_id TEXT,
+                    experiment_title TEXT NOT NULL,
+                    customer_name TEXT NOT NULL DEFAULT '',
+                    company TEXT NOT NULL DEFAULT '',
+                    category TEXT NOT NULL DEFAULT 'WORKFLOW_AUTOMATION',
+                    target_channel TEXT NOT NULL DEFAULT 'whatsapp',
+                    emoji_preset TEXT NOT NULL DEFAULT 'pain_mirror',
+                    custom_emojis TEXT NOT NULL DEFAULT '🎯 ⚡ 🛠️',
+                    active_variant TEXT NOT NULL DEFAULT 'A',
+                    hook_variant_a TEXT NOT NULL DEFAULT '',
+                    hook_variant_b TEXT NOT NULL DEFAULT '',
+                    full_sales_script TEXT NOT NULL,
+                    call_to_action TEXT NOT NULL DEFAULT '',
+                    objection_handlers_json TEXT NOT NULL DEFAULT '{}',
+                    asset_positioning TEXT NOT NULL DEFAULT '',
+                    channel_fit_note TEXT NOT NULL DEFAULT '',
+                    recommended_tone TEXT NOT NULL DEFAULT '',
+                    linked_customer_status TEXT NOT NULL DEFAULT '',
+                    skills_used_json TEXT NOT NULL DEFAULT '[]',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_sales_experiments_user ON sales_experiments(user_id, updated_at DESC);
                 """
             )
 
@@ -418,3 +445,137 @@ class HarnessStore:
             out = dict(row)
             out["enabled"] = bool(out["enabled"])
             return out
+
+    def _hydrate_experiment(self, row: sqlite3.Row) -> Dict[str, Any]:
+        return {
+            "experiment_id": row["experiment_id"],
+            "user_id": row["user_id"],
+            "customer_id": row["customer_id"],
+            "experiment_title": row["experiment_title"],
+            "customer_name": row["customer_name"],
+            "company": row["company"],
+            "category": row["category"],
+            "target_channel": row["target_channel"],
+            "emoji_preset": row["emoji_preset"],
+            "custom_emojis": row["custom_emojis"],
+            "active_variant": row["active_variant"],
+            "hook_variant_a": row["hook_variant_a"],
+            "hook_variant_b": row["hook_variant_b"],
+            "full_sales_script": row["full_sales_script"],
+            "call_to_action": row["call_to_action"],
+            "objection_handlers": json.loads(row["objection_handlers_json"] or "{}"),
+            "asset_positioning": row["asset_positioning"],
+            "channel_fit_note": row["channel_fit_note"],
+            "recommended_tone": row["recommended_tone"],
+            "linked_customer_status": row["linked_customer_status"],
+            "skills_used": json.loads(row["skills_used_json"] or "[]"),
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+        }
+
+    def upsert_sales_experiment(
+        self,
+        experiment_id: str,
+        user_id: str,
+        data: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        now = datetime.now(timezone.utc).isoformat()
+        with self.connect() as db:
+            existing = db.execute(
+                "SELECT created_at FROM sales_experiments WHERE experiment_id = ? AND user_id = ?",
+                (experiment_id, user_id),
+            ).fetchone()
+            created_at = existing["created_at"] if existing else now
+            obj_json = json.dumps(data.get("objection_handlers", {}))
+            skills_json = json.dumps(data.get("skills_used", []))
+            if existing:
+                db.execute(
+                    """UPDATE sales_experiments
+                       SET customer_id = ?, experiment_title = ?, customer_name = ?, company = ?,
+                           category = ?, target_channel = ?, emoji_preset = ?, custom_emojis = ?,
+                           active_variant = ?, hook_variant_a = ?, hook_variant_b = ?,
+                           full_sales_script = ?, call_to_action = ?, objection_handlers_json = ?,
+                           asset_positioning = ?, channel_fit_note = ?, recommended_tone = ?,
+                           linked_customer_status = ?, skills_used_json = ?, updated_at = ?
+                       WHERE experiment_id = ? AND user_id = ?""",
+                    (
+                        data.get("customer_id"),
+                        data["experiment_title"],
+                        data.get("customer_name", ""),
+                        data.get("company", ""),
+                        data.get("category", "WORKFLOW_AUTOMATION"),
+                        data.get("target_channel", "whatsapp"),
+                        data.get("emoji_preset", "pain_mirror"),
+                        data.get("custom_emojis", "🎯 ⚡ 🛠️"),
+                        data.get("active_variant", "A"),
+                        data.get("hook_variant_a", ""),
+                        data.get("hook_variant_b", ""),
+                        data["full_sales_script"],
+                        data.get("call_to_action", ""),
+                        obj_json,
+                        data.get("asset_positioning", ""),
+                        data.get("channel_fit_note", ""),
+                        data.get("recommended_tone", ""),
+                        data.get("linked_customer_status", ""),
+                        skills_json,
+                        now,
+                        experiment_id,
+                        user_id,
+                    ),
+                )
+            else:
+                db.execute(
+                    """INSERT INTO sales_experiments
+                       (experiment_id, user_id, customer_id, experiment_title, customer_name, company,
+                        category, target_channel, emoji_preset, custom_emojis, active_variant,
+                        hook_variant_a, hook_variant_b, full_sales_script, call_to_action,
+                        objection_handlers_json, asset_positioning, channel_fit_note,
+                        recommended_tone, linked_customer_status, skills_used_json, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        experiment_id,
+                        user_id,
+                        data.get("customer_id"),
+                        data["experiment_title"],
+                        data.get("customer_name", ""),
+                        data.get("company", ""),
+                        data.get("category", "WORKFLOW_AUTOMATION"),
+                        data.get("target_channel", "whatsapp"),
+                        data.get("emoji_preset", "pain_mirror"),
+                        data.get("custom_emojis", "🎯 ⚡ 🛠️"),
+                        data.get("active_variant", "A"),
+                        data.get("hook_variant_a", ""),
+                        data.get("hook_variant_b", ""),
+                        data["full_sales_script"],
+                        data.get("call_to_action", ""),
+                        obj_json,
+                        data.get("asset_positioning", ""),
+                        data.get("channel_fit_note", ""),
+                        data.get("recommended_tone", ""),
+                        data.get("linked_customer_status", ""),
+                        skills_json,
+                        created_at,
+                        now,
+                    ),
+                )
+            row = db.execute(
+                "SELECT * FROM sales_experiments WHERE experiment_id = ? AND user_id = ?",
+                (experiment_id, user_id),
+            ).fetchone()
+            return self._hydrate_experiment(row)
+
+    def list_sales_experiments(self, user_id: str) -> List[Dict[str, Any]]:
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT * FROM sales_experiments WHERE user_id = ? ORDER BY updated_at DESC",
+                (user_id,),
+            ).fetchall()
+            return [self._hydrate_experiment(r) for r in rows]
+
+    def delete_sales_experiment(self, experiment_id: str, user_id: str) -> bool:
+        with self.connect() as db:
+            cur = db.execute(
+                "DELETE FROM sales_experiments WHERE experiment_id = ? AND user_id = ?",
+                (experiment_id, user_id),
+            )
+            return cur.rowcount > 0

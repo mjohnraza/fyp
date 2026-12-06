@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -27,7 +26,6 @@ import {
 import styles from "./vault.module.css";
 
 export default function VaultView() {
-  const router = useRouter();
   const [items, setItems] = useState<VaultItem[]>([]);
   const [selectedId, setSelectedId] = useState<string>();
   const [query, setQuery] = useState("");
@@ -95,20 +93,6 @@ export default function VaultView() {
       <main id="main" className={styles.vaultShell}>
         <div className="topBackBar">
           <div className="backPillGroup">
-            <button
-              type="button"
-              className="backPill"
-              onClick={() => {
-                if (typeof window !== "undefined" && window.history.length > 1) {
-                  router.back();
-                } else {
-                  router.push("/app");
-                }
-              }}
-            >
-              <ArrowLeft size={14} aria-hidden="true" />
-              <span>Back</span>
-            </button>
             <Link href="/app" className="backPill">
               <ArrowLeft size={14} aria-hidden="true" />
               <span>Back to Workspace</span>
@@ -120,6 +104,10 @@ export default function VaultView() {
             <Link href="/integrations" className="backPill">
               <span aria-hidden="true">🔌</span>
               <span>Integrations</span>
+            </Link>
+            <Link href="/sales-lab" className="backPill">
+              <span aria-hidden="true">🎯</span>
+              <span>Sales Page Lab</span>
             </Link>
           </div>
         </div>

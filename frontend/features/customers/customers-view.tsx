@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Check,
@@ -24,6 +23,11 @@ import {
   updateIntegrationSetting,
   type IntegrationSetting,
 } from "../integrations/integrations-store";
+import {
+  fetchSalesExperiments,
+  loadLocalSalesExperiments,
+  type SalesExperimentRecord,
+} from "../sales-lab/sales-lab-store";
 import { readable } from "../workspace/analysis-results";
 import {
   deleteCustomerEverywhere,
@@ -101,7 +105,6 @@ function buildChannelLaunchUrl(channel: ChannelId, contact: string, message: str
 }
 
 export default function CustomersView() {
-  const router = useRouter();
   const [customers, setCustomers] = useState<CustomerProfile[]>([]);
   const [selectedId, setSelectedId] = useState<string>();
   const [query, setQuery] = useState("");
@@ -111,18 +114,49 @@ export default function CustomersView() {
   const [copiedId, setCopiedId] = useState<string>();
   const [saving, setSaving] = useState(false);
 
-  // Integrations + Reach Out state
+  // Integrations + Sales Page Lab + Reach Out state
   const [integrations, setIntegrations] = useState<IntegrationSetting[]>(() => loadLocalIntegrations());
+  const [salesExperiments, setSalesExperiments] = useState<SalesExperimentRecord[]>(() =>
+    loadLocalSalesExperiments()
+  );
+  const [linkedExperimentId, setLinkedExperimentId] = useState<string>("");
   const [activeChannel, setActiveChannel] = useState<ChannelId>("whatsapp");
   const [outreachDraft, setOutreachDraft] = useState("");
   const [outreachNotice, setOutreachNotice] = useState("");
 
   useEffect(() => {
-    void fetchAllCustomers().then((list) => {
+    void (async () => {
+      const params = new URLSearchParams(window.location.search);
+      const qCustomerId = params.get("customerId");
+      const qExpId = params.get("expId");
+
+      const [list, ints, exps] = await Promise.all([
+        fetchAllCustomers(),
+        fetchAllIntegrations(),
+        fetchSalesExperiments(),
+      ]);
       setCustomers(list);
-      if (list[0]) setSelectedId(list[0].customer_id);
-    });
-    void fetchAllIntegrations().then((items) => setIntegrations(items));
+      setIntegrations(ints);
+      setSalesExperiments(exps);
+
+      if (qCustomerId && list.some((c) => c.customer_id === qCustomerId)) {
+        setSelectedId(qCustomerId);
+      } else if (list[0]) {
+        setSelectedId(list[0].customer_id);
+      }
+
+      if (qExpId) {
+        const expMatch = exps.find((e) => e.experiment_id === qExpId);
+        if (expMatch) {
+          setLinkedExperimentId(expMatch.experiment_id);
+          setActiveChannel(expMatch.target_channel);
+          setOutreachDraft(
+            `${expMatch.full_sales_script}${expMatch.call_to_action ? `\n\n${expMatch.call_to_action}` : ""}`
+          );
+          setOutreachNotice(`🎯 Loaded Sales Page Lab script (${expMatch.custom_emojis}) into Outreach draft.`);
+        }
+      }
+    })();
   }, []);
 
   const filtered = customers.filter((c) => {
@@ -142,10 +176,25 @@ export default function CustomersView() {
 
   useEffect(() => {
     if (!activeCustomer) return;
+    if (linkedExperimentId) {
+      const matchedExp = salesExperiments.find((e) => e.experiment_id === linkedExperimentId);
+      if (matchedExp && (!matchedExp.customer_id || matchedExp.customer_id === activeCustomer.customer_id)) {
+        return;
+      }
+    }
+    const customerExp = salesExperiments.find((e) => e.customer_id === activeCustomer.customer_id);
+    if (customerExp) {
+      setLinkedExperimentId(customerExp.experiment_id);
+      setActiveChannel(customerExp.target_channel);
+      setOutreachDraft(
+        `${customerExp.full_sales_script}${customerExp.call_to_action ? `\n\n${customerExp.call_to_action}` : ""}`
+      );
+      return;
+    }
     const chMeta = CHANNELS_META.find((m) => m.id === activeChannel) ?? CHANNELS_META[0];
     setOutreachDraft(buildOutreachMessage(activeCustomer, chMeta.name));
     setOutreachNotice("");
-  }, [activeCustomer?.customer_id, activeChannel]);
+  }, [activeCustomer?.customer_id, activeChannel, salesExperiments]);
 
   function openNewForm() {
     setForm(EMPTY_FORM);
@@ -260,22 +309,6 @@ export default function CustomersView() {
       <main id="main" className={styles.shell}>
         <div className="topBackBar">
           <div className="backPillGroup">
-            <button
-              type="button"
-              className="backPill"
-              onClick={() => {
-                if (editingId) {
-                  setEditingId(null);
-                } else if (typeof window !== "undefined" && window.history.length > 1) {
-                  router.back();
-                } else {
-                  router.push("/app");
-                }
-              }}
-            >
-              <ArrowLeft size={14} aria-hidden="true" />
-              <span>{editingId ? "Back to List" : "Back"}</span>
-            </button>
             <Link href="/app" className="backPill">
               <ArrowLeft size={14} aria-hidden="true" />
               <span>Back to Workspace</span>
@@ -287,6 +320,10 @@ export default function CustomersView() {
             <Link href="/integrations" className="backPill">
               <PlugZap size={14} aria-hidden="true" />
               <span>Integrations</span>
+            </Link>
+            <Link href="/sales-lab" className="backPill">
+              <span aria-hidden="true">🎯</span>
+              <span>Sales Page Lab</span>
             </Link>
           </div>
         </div>
@@ -641,6 +678,45 @@ export default function CustomersView() {
                       })}
                     </div>
 
+                    <div>
+                      {salesExperiments.length > 0 && (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", marginBottom: "8px" }}>
+                          <label htmlFor="cust-sales-exp" style={{ fontSize: "0.78rem", fontWeight: 650 }}>
+                            🎯 Load Sales Page Lab Script:
+                          </label>
+                          <select
+                            id="cust-sales-exp"
+                            value={linkedExperimentId}
+                            onChange={(e) => {
+                              const id = e.target.value;
+                              setLinkedExperimentId(id);
+                              const chosen = salesExperiments.find((x) => x.experiment_id === id);
+                              if (chosen) {
+                                setActiveChannel(chosen.target_channel);
+                                setOutreachDraft(
+                                  `${chosen.full_sales_script}${chosen.call_to_action ? `\n\n${chosen.call_to_action}` : ""}`
+                                );
+                                setOutreachNotice(`🎯 Loaded '${chosen.experiment_title}'`);
+                              }
+                            }}
+                            style={{
+                              padding: "5px 9px",
+                              borderRadius: "9px",
+                              border: "1px solid var(--line)",
+                              fontSize: "0.79rem",
+                            }}
+                          >
+                            <option value="">Default personalized template</option>
+                            {salesExperiments.map((exp) => (
+                              <option key={exp.experiment_id} value={exp.experiment_id}>
+                                {exp.experiment_title} ({exp.custom_emojis})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                    </div>
+
                     <div className={styles.reachDraftBox}>
                       <textarea
                         value={outreachDraft}
@@ -648,6 +724,14 @@ export default function CustomersView() {
                         aria-label={`Outreach draft for ${activeChannelMeta.name}`}
                       />
                       <div className={styles.reachActionRow}>
+                        <Link
+                          href={`/sales-lab?customerId=${encodeURIComponent(activeCustomer.customer_id)}`}
+                          className="button button-outline"
+                          style={{ minHeight: "34px" }}
+                        >
+                          <span aria-hidden="true">🎯</span>
+                          <span>Refine in Sales Page Lab</span>
+                        </Link>
                         <button
                           type="button"
                           className="button button-outline"

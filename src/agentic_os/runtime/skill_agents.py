@@ -108,6 +108,7 @@ class OpportunityCoordinatorAgent(BaseReActAgent):
                 "diagnose_offer_value",
                 "generate_product_suite",
                 "generate_image",
+                "generate_sales_script",
                 "generate_founder_decision_memo"
             ],
             tool_registry=registry,
@@ -176,6 +177,17 @@ class OpportunityCoordinatorAgent(BaseReActAgent):
                     "bio": bio,
                     "skills_text": skills_text,
                     "category": category
+                }
+            },
+            "generate_sales_script": {
+                "thought": "HITL Step: Generate a Sales Emoji Experiment & Power-4 compounding-asset sales script ready for Serve Your Customers and Integrations.",
+                "tool_name": "generate_sales_script",
+                "tool_args": {
+                    "founder_name": founder_name,
+                    "category": category,
+                    "skills_text": skills_text,
+                    "target_channel": "whatsapp",
+                    "emoji_preset": "pain_mirror"
                 }
             },
             "generate_founder_decision_memo": {

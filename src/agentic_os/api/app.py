@@ -13,12 +13,15 @@ from src.agentic_os.runtime.skill_loader import SkillLoader
 from src.agentic_os.runtime.tool_registry import ToolRegistry
 from src.agentic_os.runtime.skill_agents import OpportunityCoordinatorAgent
 from src.agentic_os.auth import auth_router, get_current_user, PublicUser
+from src.agentic_os.agents.sales_script import SalesScriptGeneratorAgent
 from src.agentic_os.harness import (
     CustomerProfilePayload,
     HarnessReplyUpdateRequest,
     HarnessRunRequest,
     IntegrationChannel,
     IntegrationTogglePayload,
+    SalesExperimentGenerateRequest,
+    SalesExperimentPayload,
     UnifiedHarnessRouter,
 )
 
@@ -268,6 +271,75 @@ def update_channel_integration(
         handle=req.handle,
         automation_mode=req.automation_mode,
     )
+
+
+@app.get("/api/v1/sales-lab/experiments")
+def list_sales_experiments(
+    current_user: PublicUser = Security(get_current_user, scopes=["pipeline:run"]),
+):
+    return harness_router_engine.store.list_sales_experiments(user_id=current_user.user_id)
+
+
+@app.post("/api/v1/sales-lab/generate")
+def generate_sales_experiment_script(
+    req: SalesExperimentGenerateRequest,
+    current_user: PublicUser = Security(get_current_user, scopes=["pipeline:run"]),
+):
+    customer_data: Dict[str, Any] = {}
+    if req.customer_id:
+        for row in harness_router_engine.store.list_customer_profiles(user_id=current_user.user_id):
+            if row["customer_id"] == req.customer_id:
+                customer_data = row
+                break
+
+    agent = SalesScriptGeneratorAgent()
+    artifact = agent.generate(
+        founder_name=req.founder_name or current_user.username or "Founder",
+        customer_name=req.customer_name or customer_data.get("customer_name", ""),
+        company=req.company or customer_data.get("company", ""),
+        category=req.category or customer_data.get("category", "WORKFLOW_AUTOMATION"),
+        pain_point=req.pain_point or customer_data.get("pain_point", ""),
+        symptoms=req.symptoms or customer_data.get("symptoms", ""),
+        root_cause=req.root_cause or customer_data.get("root_cause", ""),
+        solution_offer=req.solution_offer or customer_data.get("solution_offer", ""),
+        skills_text=req.skills_text or "python, fastapi, n8n",
+        target_channel=req.target_channel,
+        emoji_preset=req.emoji_preset,
+        custom_emojis=req.custom_emojis,
+    )
+    payload = artifact.model_dump()
+    payload["customer_id"] = req.customer_id
+    payload["linked_customer_status"] = customer_data.get("status", "")
+    return payload
+
+
+@app.post("/api/v1/sales-lab/experiments")
+def upsert_sales_experiment(
+    req: SalesExperimentPayload,
+    current_user: PublicUser = Security(get_current_user, scopes=["pipeline:run"]),
+):
+    import uuid
+
+    exp_id = req.experiment_id or f"exp-{uuid.uuid4().hex[:10]}"
+    return harness_router_engine.store.upsert_sales_experiment(
+        experiment_id=exp_id,
+        user_id=current_user.user_id,
+        data=req.model_dump(),
+    )
+
+
+@app.delete("/api/v1/sales-lab/experiments/{experiment_id}")
+def remove_sales_experiment(
+    experiment_id: str,
+    current_user: PublicUser = Security(get_current_user, scopes=["pipeline:run"]),
+):
+    deleted = harness_router_engine.store.delete_sales_experiment(
+        experiment_id=experiment_id,
+        user_id=current_user.user_id,
+    )
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Sales experiment not found.")
+    return {"deleted": True, "experiment_id": experiment_id}
 
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent.parent

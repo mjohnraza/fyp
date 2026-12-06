@@ -133,3 +133,49 @@ class IntegrationSettingRecord(IntegrationTogglePayload):
     channel: IntegrationChannel
     user_id: str
     updated_at: str
+
+
+class SalesExperimentGenerateRequest(BaseModel):
+    founder_name: str = "Founder"
+    customer_id: Optional[str] = None
+    customer_name: str = ""
+    company: str = ""
+    category: str = "WORKFLOW_AUTOMATION"
+    pain_point: str = ""
+    symptoms: str = ""
+    root_cause: str = ""
+    solution_offer: str = ""
+    skills_text: str = "python, fastapi, n8n"
+    target_channel: IntegrationChannel = "whatsapp"
+    emoji_preset: str = "pain_mirror"
+    custom_emojis: str = ""
+
+
+class SalesExperimentPayload(BaseModel):
+    experiment_id: Optional[str] = None
+    experiment_title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=240)]
+    customer_id: Optional[str] = None
+    customer_name: str = ""
+    company: str = ""
+    category: str = "WORKFLOW_AUTOMATION"
+    target_channel: IntegrationChannel = "whatsapp"
+    emoji_preset: str = "pain_mirror"
+    custom_emojis: str = "🎯 ⚡ 🛠️"
+    active_variant: Literal["A", "B"] = "A"
+    hook_variant_a: str = ""
+    hook_variant_b: str = ""
+    full_sales_script: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)]
+    call_to_action: str = ""
+    objection_handlers: Dict[str, str] = Field(default_factory=dict)
+    asset_positioning: str = ""
+    channel_fit_note: str = ""
+    recommended_tone: str = ""
+    linked_customer_status: str = ""
+    skills_used: List[str] = Field(default_factory=list)
+
+
+class SalesExperimentRecord(SalesExperimentPayload):
+    experiment_id: str
+    user_id: str
+    created_at: str
+    updated_at: str

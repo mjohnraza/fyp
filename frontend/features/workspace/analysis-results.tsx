@@ -19,6 +19,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import styles from "./workspace.module.css";
 
@@ -397,6 +398,83 @@ export default function ArtifactPanel({
                         <Download size={14} aria-hidden="true" />
                         <span>Download PNG</span>
                       </a>
+                    </div>
+                  </section>
+                );
+              })()}
+
+              {(() => {
+                const salesOut = agentResult.collected_outputs?.generate_sales_script as
+                  | {
+                      experiment_title?: string;
+                      target_channel?: string;
+                      custom_emojis?: string;
+                      hook_variant_a?: string;
+                      hook_variant_b?: string;
+                      full_sales_script?: string;
+                      call_to_action?: string;
+                      asset_positioning?: string;
+                    }
+                  | undefined;
+                if (!salesOut?.full_sales_script) return null;
+                return (
+                  <section className={styles.card}>
+                    <div className={styles.sectionHeading}>
+                      <Sparkles size={18} aria-hidden="true" />
+                      <div>
+                        <h3>{salesOut.experiment_title ?? "Generated Sales Script Artifact"}</h3>
+                        <p>
+                          Channel: {salesOut.target_channel ?? "whatsapp"} · Emoji Experiment:{" "}
+                          {salesOut.custom_emojis ?? "🎯 ⚡ 🛠️"}
+                        </p>
+                      </div>
+                    </div>
+                    {salesOut.hook_variant_a && (
+                      <p style={{ fontSize: "0.83rem", marginBottom: "6px" }}>
+                        <strong>Hook A:</strong> {salesOut.hook_variant_a}
+                      </p>
+                    )}
+                    {salesOut.hook_variant_b && (
+                      <p style={{ fontSize: "0.83rem", marginBottom: "10px" }}>
+                        <strong>Hook B:</strong> {salesOut.hook_variant_b}
+                      </p>
+                    )}
+                    <pre
+                      style={{
+                        whiteSpace: "pre-wrap",
+                        fontFamily: "inherit",
+                        fontSize: "0.84rem",
+                        lineHeight: 1.5,
+                        padding: "12px",
+                        borderRadius: "10px",
+                        border: "1px solid var(--line)",
+                        background: "var(--surface)",
+                        margin: 0,
+                      }}
+                    >
+                      {salesOut.full_sales_script}
+                    </pre>
+                    {salesOut.call_to_action && (
+                      <p style={{ fontSize: "0.82rem", color: "var(--muted)", marginTop: "8px" }}>
+                        <strong>CTA:</strong> {salesOut.call_to_action}
+                      </p>
+                    )}
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "10px" }}>
+                      <Link
+                        href="/sales-lab"
+                        className="button button-primary"
+                        style={{ minHeight: "34px", fontSize: "0.8rem" }}
+                      >
+                        <span>🎯 Refine in Sales Page Lab</span>
+                        <ArrowUpRight size={14} aria-hidden="true" />
+                      </Link>
+                      <Link
+                        href="/customers"
+                        className="button button-outline"
+                        style={{ minHeight: "34px", fontSize: "0.8rem" }}
+                      >
+                        <span>💖 Serve Your Customers</span>
+                      </Link>
                     </div>
                   </section>
                 );

@@ -152,6 +152,24 @@ function getGeneratedImageOutput(aRes?: AgentExecutionResult): GeneratedImageOut
   return typeof img.image_data_url === "string" && img.image_data_url.startsWith("data:image/") ? img : undefined;
 }
 
+type GeneratedSalesScriptOutput = {
+  experiment_title?: string;
+  target_channel?: string;
+  custom_emojis?: string;
+  hook_variant_a?: string;
+  hook_variant_b?: string;
+  full_sales_script?: string;
+  call_to_action?: string;
+  asset_positioning?: string;
+};
+
+function getGeneratedSalesScriptOutput(aRes?: AgentExecutionResult): GeneratedSalesScriptOutput | undefined {
+  const raw = aRes?.collected_outputs?.generate_sales_script;
+  if (!raw || typeof raw !== "object") return undefined;
+  const script = raw as GeneratedSalesScriptOutput;
+  return typeof script.full_sales_script === "string" && script.full_sales_script.trim().length > 0 ? script : undefined;
+}
+
 type SessionRecord = {
   id: string;
   title: string;
@@ -1533,7 +1551,7 @@ export default function Workspace() {
             disabled={busy}
             value={profile.skills_text}
             onKeyDown={handleTextareaKeyDown}
-            placeholder="Describe your skills or type @ to load tools into chat (e.g. @generate_image, @generate_founder_decision_memo)..."
+            placeholder="Describe your skills or type @ to load tools into chat (e.g. @generate_sales_script, @generate_image, @generate_founder_decision_memo)..."
             onChange={handleSkillsChange}
           />
 
@@ -1845,6 +1863,10 @@ export default function Workspace() {
             <span aria-hidden="true">🔌</span>
             <span>Integrations</span>
           </Link>
+          <Link href="/sales-lab" className={styles.sidebarNavLink}>
+            <span aria-hidden="true">🎯</span>
+            <span>Sales Page Lab</span>
+          </Link>
           <Link href="/learning" className={styles.sidebarNavLink}>
             <span aria-hidden="true">📓</span>
             <span>Learning module</span>
@@ -1992,6 +2014,10 @@ export default function Workspace() {
                 <span aria-hidden="true">🔌</span>
                 <span>Integrations</span>
               </Link>
+              <Link href="/sales-lab" className={styles.topBarBtn} title="Refine Sales Emoji Experiments & generate compounding-asset sales scripts">
+                <span aria-hidden="true">🎯</span>
+                <span>Sales Page Lab</span>
+              </Link>
               <button
                 type="button"
                 className={styles.topBarBtn}
@@ -2091,6 +2117,7 @@ export default function Workspace() {
                     const pRes = turn.pipelineResult;
                     const aRes = turn.agentResult;
                     const generatedImage = getGeneratedImageOutput(aRes);
+                    const generatedSalesScript = getGeneratedSalesScriptOutput(aRes);
                     const isTurnSelected = activeTurn?.id === turn.id && showArtifactPane;
                     const isSaved = vaultItems.some((item) => item.turnId === turn.id);
 
@@ -2494,6 +2521,62 @@ export default function Workspace() {
                                         <strong>Visual prompt:</strong> {generatedImage.prompt_used}
                                       </p>
                                     )}
+                                  </div>
+                                )}
+
+                                {generatedSalesScript?.full_sales_script && (
+                                  <div className={styles.generatedImageCard}>
+                                    <div className={styles.chatCalloutHeader}>
+                                      <strong>
+                                        <Sparkles size={16} aria-hidden="true" />
+                                        {generatedSalesScript.experiment_title ?? "Sales Script Artifact (@generate_sales_script)"}
+                                      </strong>
+                                      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                                        <Link
+                                          href="/sales-lab"
+                                          className="button button-primary"
+                                          style={{ minHeight: "30px", padding: "3px 10px", fontSize: "0.78rem" }}
+                                        >
+                                          🎯 Refine in Sales Page Lab
+                                        </Link>
+                                        <Link
+                                          href="/customers"
+                                          className="button button-outline"
+                                          style={{ minHeight: "30px", padding: "3px 10px", fontSize: "0.78rem" }}
+                                        >
+                                          💖 Serve Customers
+                                        </Link>
+                                      </div>
+                                    </div>
+                                    <div style={{ fontSize: "0.79rem", color: "var(--muted)" }}>
+                                      <strong>Emoji Experiment:</strong> {generatedSalesScript.custom_emojis ?? "🎯 ⚡ 🛠️"} ·{" "}
+                                      <strong>Channel:</strong> {generatedSalesScript.target_channel ?? "whatsapp"}
+                                    </div>
+                                    {generatedSalesScript.hook_variant_a && (
+                                      <p style={{ fontSize: "0.82rem", margin: 0 }}>
+                                        <strong>Variant A:</strong> {generatedSalesScript.hook_variant_a}
+                                      </p>
+                                    )}
+                                    {generatedSalesScript.hook_variant_b && (
+                                      <p style={{ fontSize: "0.82rem", margin: 0 }}>
+                                        <strong>Variant B:</strong> {generatedSalesScript.hook_variant_b}
+                                      </p>
+                                    )}
+                                    <pre
+                                      style={{
+                                        whiteSpace: "pre-wrap",
+                                        fontFamily: "inherit",
+                                        fontSize: "0.83rem",
+                                        lineHeight: 1.48,
+                                        padding: "10px 12px",
+                                        borderRadius: "10px",
+                                        border: "1px solid var(--line)",
+                                        background: "var(--surface)",
+                                        margin: 0,
+                                      }}
+                                    >
+                                      {generatedSalesScript.full_sales_script}
+                                    </pre>
                                   </div>
                                 )}
 

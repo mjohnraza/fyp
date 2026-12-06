@@ -12,6 +12,9 @@ from src.agentic_os.harness.protocol import (
     IntegrationSettingRecord,
     IntegrationTogglePayload,
     IntentClassification,
+    SalesExperimentGenerateRequest,
+    SalesExperimentPayload,
+    SalesExperimentRecord,
 )
 from src.agentic_os.harness.router_engine import UnifiedHarnessRouter
 from src.agentic_os.harness.store import HarnessStore
