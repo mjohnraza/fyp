@@ -363,6 +363,7 @@ def generate_authority_profile(
     artifact = builder.build_authority(
         founder_name=req.founder_name or current_user.username or "Founder",
         mcq_answers=req.mcq_answers,
+        custom_answers=req.custom_answers.model_dump(),
         category_override=req.category,
         bio_override=req.bio,
         skills_override=req.skills_text,

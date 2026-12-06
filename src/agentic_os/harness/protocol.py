@@ -181,10 +181,21 @@ class SalesExperimentRecord(SalesExperimentPayload):
     updated_at: str
 
 
+class AuthorityCustomInputs(BaseModel):
+    q1_focus_custom: Annotated[str, StringConstraints(strip_whitespace=True, max_length=240)] = ""
+    q2_pair_custom: Annotated[str, StringConstraints(strip_whitespace=True, max_length=240)] = ""
+    q3_proof_custom: Annotated[str, StringConstraints(strip_whitespace=True, max_length=320)] = ""
+    q4_channel_custom: Annotated[str, StringConstraints(strip_whitespace=True, max_length=240)] = ""
+    q5_hours_custom: Optional[float] = Field(None, ge=1.0, le=100.0)
+    q6_budget_custom: Optional[float] = Field(None, ge=0.0, le=1000000.0)
+    q6_horizon_custom: Optional[int] = Field(None, ge=1, le=60)
+
+
 class AuthorityIntakeRequest(BaseModel):
     authority_id: Optional[str] = None
-    founder_name: str = "Founder"
+    founder_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)] = "Founder"
     mcq_answers: Dict[str, str] = Field(default_factory=dict)
+    custom_answers: AuthorityCustomInputs = Field(default_factory=AuthorityCustomInputs)
     category: Optional[str] = None
     bio: Optional[str] = None
     skills_text: Optional[str] = None
@@ -208,6 +219,7 @@ class AuthorityProfileRecord(BaseModel):
     budget_usd: float
     time_horizon_months: int
     mcq_answers: Dict[str, str] = Field(default_factory=dict)
+    custom_answers: AuthorityCustomInputs = Field(default_factory=AuthorityCustomInputs)
     intake_breakdown: Dict[str, Any] = Field(default_factory=dict)
     capability_clusters: List[Dict[str, Any]] = Field(default_factory=list)
     capability_intersections: List[Dict[str, Any]] = Field(default_factory=list)

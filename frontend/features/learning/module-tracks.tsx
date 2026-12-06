@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Compass, Layers, Rocket, TrendingUp } from "lucide-react";
-import { ShinyHeart } from "../../components/theme-toggle";
+import { Compass, Layers, Rocket, TrendingUp } from "lucide-react";
 
 const tracks = [
   {
@@ -36,32 +35,6 @@ export function ModuleTracks({ activePath }: { activePath: string }) {
           <Layers size={14} aria-hidden="true" />
           Modules
         </span>
-        <div className="backPillGroup" style={{ marginBottom: "8px" }}>
-          <Link href="/app" className="backPill">
-            <ArrowLeft size={14} aria-hidden="true" />
-            <span>Back to Workspace</span>
-          </Link>
-          <Link href="/vault" className="backPill">
-            <span aria-hidden="true">🎁</span>
-            <span>Vault</span>
-          </Link>
-          <Link href="/customers" className="backPill">
-            <ShinyHeart size={14} />
-            <span>Serve Your Customers</span>
-          </Link>
-          <Link href="/integrations" className="backPill">
-            <span aria-hidden="true">🔌</span>
-            <span>Integrations</span>
-          </Link>
-          <Link href="/authority" className="backPill">
-            <span aria-hidden="true">👑</span>
-            <span>Authority</span>
-          </Link>
-          <Link href="/sales-lab" className="backPill">
-            <span aria-hidden="true">🎯</span>
-            <span>Sales Page Lab</span>
-          </Link>
-        </div>
         <div className="learning-subfolders-grid">
           {tracks.map((track) => {
             const isActive = (track.match as readonly string[]).includes(activePath);

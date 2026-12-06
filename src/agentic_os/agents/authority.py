@@ -106,6 +106,7 @@ class AuthorityProfileArtifact(BaseModel):
     budget_usd: float
     time_horizon_months: int
     mcq_answers: Dict[str, str] = Field(default_factory=dict)
+    custom_answers: Dict[str, Any] = Field(default_factory=dict)
     intake_breakdown: Dict[str, Any] = Field(default_factory=dict)
     capability_clusters: List[CapabilityCluster] = Field(default_factory=list)
     capability_intersections: List[CapabilityIntersection] = Field(default_factory=list)
@@ -115,12 +116,13 @@ class AuthorityProfileArtifact(BaseModel):
 
 
 class AuthorityBuilderAgent:
-    """Turns plain MCQ intake answers into structured Capability Intersections & Proposal Intake breakdown."""
+    """Turns MCQ intake choices and custom typed inputs into structured Capability Intersections & Intake Breakdown."""
 
     def build_authority(
         self,
         founder_name: str = "Founder",
         mcq_answers: Optional[Dict[str, str]] = None,
+        custom_answers: Optional[Dict[str, Any]] = None,
         category_override: Optional[str] = None,
         bio_override: Optional[str] = None,
         skills_override: Optional[str] = None,
@@ -129,7 +131,8 @@ class AuthorityBuilderAgent:
         time_horizon_override: Optional[int] = None,
         evidence_note: str = "",
     ) -> AuthorityProfileArtifact:
-        answers = mcq_answers or {}
+        answers = dict(mcq_answers or {})
+        custom = dict(custom_answers or {})
 
         focus_key = category_override or answers.get("q1_focus", "WORKFLOW_AUTOMATION")
         try:
@@ -146,14 +149,37 @@ class AuthorityBuilderAgent:
         hours_key = answers.get("q5_hours", "15")
         budget_key = answers.get("q6_budget", "steady_500")
 
-        hours = available_hours_override if available_hours_override is not None else HOURS_MAP.get(hours_key, 15.0)
-        default_budget, default_horizon = BUDGET_HORIZON_MAP.get(budget_key, (500.0, 6))
-        budget = budget_usd_override if budget_usd_override is not None else default_budget
-        horizon = time_horizon_override if time_horizon_override is not None else default_horizon
+        custom_hours = custom.get("q5_hours_custom")
+        custom_budget = custom.get("q6_budget_custom")
+        custom_horizon = custom.get("q6_horizon_custom")
 
-        bio = (bio_override or "").strip() or preset["bio"]
-        base_skills = [s.strip() for s in (skills_override or preset["skills_text"]).split(",") if s.strip()]
-        extra_skills = [s.strip() for s in pair_meta["skills"].split(",") if s.strip()]
+        hours = (
+            float(available_hours_override)
+            if available_hours_override is not None
+            else (float(custom_hours) if custom_hours is not None else HOURS_MAP.get(hours_key, 15.0))
+        )
+        default_budget, default_horizon = BUDGET_HORIZON_MAP.get(budget_key, (500.0, 6))
+        budget = (
+            float(budget_usd_override)
+            if budget_usd_override is not None
+            else (float(custom_budget) if custom_budget is not None else default_budget)
+        )
+        horizon = (
+            int(time_horizon_override)
+            if time_horizon_override is not None
+            else (int(custom_horizon) if custom_horizon is not None else default_horizon)
+        )
+
+        custom_focus_txt = str(custom.get("q1_focus_custom") or "").strip()
+        custom_pair_txt = str(custom.get("q2_pair_custom") or "").strip()
+        custom_proof_txt = str(custom.get("q3_proof_custom") or "").strip()
+        custom_channel_txt = str(custom.get("q4_channel_custom") or "").strip()
+
+        bio = (bio_override or "").strip() or (custom_focus_txt if custom_focus_txt else preset["bio"])
+        raw_base_skills = skills_override or (custom_focus_txt if custom_focus_txt else preset["skills_text"])
+        raw_pair_skills = custom_pair_txt if custom_pair_txt else pair_meta["skills"]
+        base_skills = [s.strip() for s in raw_base_skills.replace(";", ",").split(",") if s.strip()]
+        extra_skills = [s.strip() for s in raw_pair_skills.replace(";", ",").split(",") if s.strip()]
         merged_skills: List[str] = []
         for s in [*base_skills, *extra_skills]:
             if s.lower() not in [m.lower() for m in merged_skills]:
@@ -174,11 +200,15 @@ class AuthorityBuilderAgent:
         )
         decomp = decomp_pipeline.process(profile)
 
-        # Build explicit 4-pillar Proposal Intake Breakdown (Section 6.b & Fig. 2)
-        evidence_summary = evidence_note.strip() or EVIDENCE_LEVEL_NOTES.get(
-            evidence_key, EVIDENCE_LEVEL_NOTES["client_work"]
+        # Build explicit 4-part Intake Breakdown (Capability, Context, Constraints, Evidence)
+        evidence_summary = (
+            evidence_note.strip()
+            or custom_proof_txt
+            or EVIDENCE_LEVEL_NOTES.get(evidence_key, EVIDENCE_LEVEL_NOTES["client_work"])
         )
-        channel_summary = CHANNEL_FIT_NOTES.get(channel_key, CHANNEL_FIT_NOTES["direct_outreach"])
+        channel_summary = custom_channel_txt or CHANNEL_FIT_NOTES.get(
+            channel_key, CHANNEL_FIT_NOTES["direct_outreach"]
+        )
 
         intake_breakdown: Dict[str, Any] = {
             "capability": {
@@ -249,9 +279,10 @@ class AuthorityBuilderAgent:
             },
         ]
 
-        # Plain, humanized Authority positioning (no AI clichés, no dashes)
+        # Plain humanized Authority positioning (no AI cliches, no dashes)
         name_label = founder_name.strip() or "Founder"
-        authority_title = f"{preset['label']} Specialist ({pair_meta['label']})"
+        pair_label = custom_pair_txt or pair_meta["label"]
+        authority_title = f"{preset['label']} Specialist ({pair_label})"
         authority_statement = (
             f"{name_label} helps {preset['buyer'].lower()}. "
             f"{preset['promise']} {pair_meta['angle']} "
@@ -270,6 +301,7 @@ class AuthorityBuilderAgent:
             budget_usd=budget,
             time_horizon_months=horizon,
             mcq_answers=answers,
+            custom_answers=custom,
             intake_breakdown=intake_breakdown,
             capability_clusters=decomp.clusters,
             capability_intersections=decomp.intersections,

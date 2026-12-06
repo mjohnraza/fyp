@@ -291,12 +291,25 @@ def test_authority_intake_and_intersections():
                 "q5_hours": "15",
                 "q6_budget": "steady_500",
             },
+            "custom_answers": {
+                "q1_focus_custom": "python, fastapi, docker",
+                "q2_pair_custom": "postgresql, etl",
+                "q3_proof_custom": "Built automated invoicing pipeline for a clinic",
+                "q4_channel_custom": "WhatsApp and Gmail",
+                "q5_hours_custom": 12.0,
+                "q6_budget_custom": 300.0,
+                "q6_horizon_custom": 4,
+            },
         },
         headers=headers,
     )
     assert res.status_code == 200
     body = res.json()
     assert body["category"] == "WORKFLOW_AUTOMATION"
+    assert body["available_hours"] == 12.0
+    assert body["budget_usd"] == 300.0
+    assert body["time_horizon_months"] == 4
+    assert body["custom_answers"]["q1_focus_custom"] == "python, fastapi, docker"
     assert set(body["intake_breakdown"].keys()) == {"capability", "context", "constraints", "evidence"}
     assert len(body["capability_clusters"]) >= 1
     assert len(body["capability_intersections"]) >= 1

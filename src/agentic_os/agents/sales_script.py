@@ -183,8 +183,8 @@ class SalesScriptGeneratorAgent:
         )
 
         asset_positioning = (
-            f"Compounding Digital Asset (Power 4): '{asset_name}' + free starter diagnostic '{tier1_lead}' "
-            f"built once using {', '.join(skills_used[:3]) or 'automation engineering'} and deployed repeatedly across buyers."
+            f"Ready-to-use solution: '{asset_name}' plus a free starter check '{tier1_lead}' "
+            f"built using {', '.join(skills_used[:3]) or 'automation engineering'} for buyers."
         )
 
         if channel_key == "gmail":

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import {
-  ArrowLeft,
   Check,
+  ChevronDown,
   Copy,
   Edit3,
   ExternalLink,
@@ -120,6 +120,7 @@ export default function CustomersView() {
   const [salesExperiments, setSalesExperiments] = useState<SalesExperimentRecord[]>([]);
   const [linkedExperimentId, setLinkedExperimentId] = useState<string>("");
   const [activeChannel, setActiveChannel] = useState<ChannelId>("whatsapp");
+  const [channelMenuOpen, setChannelMenuOpen] = useState(false);
   const [outreachDraft, setOutreachDraft] = useState("");
   const [outreachNotice, setOutreachNotice] = useState("");
 
@@ -308,31 +309,6 @@ export default function CustomersView() {
       <SiteHeader isLanding={false} />
 
       <main id="main" className={styles.shell}>
-        <div className="topBackBar">
-          <div className="backPillGroup">
-            <Link href="/app" className="backPill">
-              <ArrowLeft size={14} aria-hidden="true" />
-              <span>Back to Workspace</span>
-            </Link>
-            <Link href="/vault" className="backPill">
-              <span aria-hidden="true">🎁</span>
-              <span>Vault</span>
-            </Link>
-            <Link href="/integrations" className="backPill">
-              <PlugZap size={14} aria-hidden="true" />
-              <span>Integrations</span>
-            </Link>
-            <Link href="/authority" className="backPill">
-              <span aria-hidden="true">👑</span>
-              <span>Authority</span>
-            </Link>
-            <Link href="/sales-lab" className="backPill">
-              <span aria-hidden="true">🎯</span>
-              <span>Sales Page Lab</span>
-            </Link>
-          </div>
-        </div>
-
         <header className={styles.header}>
           <div>
             <span className={styles.kicker}>
@@ -746,16 +722,51 @@ export default function CustomersView() {
                           <Copy size={14} aria-hidden="true" />
                           <span>Copy Message</span>
                         </button>
-                        <a
-                          href={buildChannelLaunchUrl(activeChannel, activeCustomer.contact, outreachDraft)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="button button-primary"
-                          style={{ minHeight: "34px" }}
-                        >
-                          <ExternalLink size={14} aria-hidden="true" />
-                          <span>Open {activeChannelMeta.name}</span>
-                        </a>
+                        <div className={styles.channelPickerWrap}>
+                          <button
+                            type="button"
+                            className="button button-primary"
+                            style={{ minHeight: "34px" }}
+                            aria-expanded={channelMenuOpen}
+                            onClick={() => setChannelMenuOpen((v) => !v)}
+                          >
+                            <ChannelSymbol channel={activeChannel} size={15} />
+                            <span>Send via Channel</span>
+                            <ChevronDown size={14} aria-hidden="true" />
+                          </button>
+                          {channelMenuOpen && (
+                            <div className={styles.channelDropdownMenu} role="menu" aria-label="Select channel link">
+                              {CHANNELS_META.map((ch) => {
+                                const isOn = Boolean(integrations.find((i) => i.channel === ch.id)?.enabled);
+                                return (
+                                  <a
+                                    key={ch.id}
+                                    role="menuitem"
+                                    href={buildChannelLaunchUrl(ch.id, activeCustomer.contact, outreachDraft)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={styles.channelDropdownItem}
+                                    onClick={() => {
+                                      setActiveChannel(ch.id);
+                                      setChannelMenuOpen(false);
+                                    }}
+                                  >
+                                    <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                                      <ChannelSymbol channel={ch.id} size={16} />
+                                      <span>Open {ch.name}</span>
+                                    </span>
+                                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                                      <small style={{ color: isOn ? "#1d854f" : "#8f756b", fontWeight: 700 }}>
+                                        {isOn ? "ON" : "OFF"}
+                                      </small>
+                                      <ExternalLink size={12} aria-hidden="true" />
+                                    </span>
+                                  </a>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
                         <button
                           type="button"
                           className="button button-outline"
@@ -763,7 +774,7 @@ export default function CustomersView() {
                           onClick={() => void queueFutureAutoOutreach(activeCustomer)}
                         >
                           <Send size={14} aria-hidden="true" />
-                          <span>Queue Future Automation</span>
+                          <span>Queue Auto-Send</span>
                         </button>
                       </div>
                       {outreachNotice && (
@@ -779,7 +790,7 @@ export default function CustomersView() {
 
                   <section className={styles.block}>
                     <h3>⚠️ Buyer Symptoms</h3>
-                    <p>{activeCustomer.symptoms || "No symptoms recorded yet — click Edit to capture them."}</p>
+                    <p>{activeCustomer.symptoms || "No symptoms recorded yet. Click Edit to add."}</p>
                   </section>
 
                   <section className={styles.block}>
@@ -788,8 +799,8 @@ export default function CustomersView() {
                   </section>
 
                   <section className={styles.block} style={{ background: "#f2f8f2", borderColor: "#cde2ce" }}>
-                    <h3 style={{ color: "#2d5930" }}>💡 Productized Asset Serving Customer</h3>
-                    <p>{activeCustomer.solution_offer || "No asset offer assigned yet."}</p>
+                    <h3 style={{ color: "#2d5930" }}>💡 Solution Offer</h3>
+                    <p>{activeCustomer.solution_offer || "No solution offer assigned yet."}</p>
                   </section>
 
                   {activeCustomer.notes && (

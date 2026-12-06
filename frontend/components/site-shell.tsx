@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ChevronDown, ChevronRight, Compass, Menu, X } from "lucide-react";
@@ -46,6 +47,7 @@ function sectionHref(href: string, isLanding: boolean) {
 }
 
 export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: boolean; isLanding?: boolean }) {
+  const pathname = usePathname() || "";
   const menuButton = useRef<HTMLButtonElement>(null);
   const groupButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -126,20 +128,47 @@ export function SiteHeader({ reduce = false, isLanding = true }: { reduce?: bool
         <ThemeToggleButton className="button button-soft nav-preview" />
         {!isLanding ? (
           <>
-            <Link href="/vault" className="button button-soft nav-preview" onClick={close}>🎁 Vault</Link>
-            <Link href="/customers" className="button button-soft nav-preview" onClick={close}>
+            <Link
+              href="/vault"
+              className={`button button-soft nav-preview ${pathname.startsWith("/vault") ? "nav-active" : ""}`}
+              aria-current={pathname.startsWith("/vault") ? "page" : undefined}
+              onClick={close}
+            >
+              🎁 Vault
+            </Link>
+            <Link
+              href="/customers"
+              className={`button button-soft nav-preview ${pathname.startsWith("/customers") ? "nav-active" : ""}`}
+              aria-current={pathname.startsWith("/customers") ? "page" : undefined}
+              onClick={close}
+            >
               <ShinyHeart size={14} />
               <span>Serve Customers</span>
             </Link>
-            <Link href="/integrations" className="button button-soft nav-preview" onClick={close}>
+            <Link
+              href="/integrations"
+              className={`button button-soft nav-preview ${pathname.startsWith("/integrations") ? "nav-active" : ""}`}
+              aria-current={pathname.startsWith("/integrations") ? "page" : undefined}
+              onClick={close}
+            >
               <span aria-hidden="true">🔌</span>
               <span>Integrations</span>
             </Link>
-            <Link href="/authority" className="button button-soft nav-preview" onClick={close}>
+            <Link
+              href="/authority"
+              className={`button button-soft nav-preview ${pathname.startsWith("/authority") ? "nav-active" : ""}`}
+              aria-current={pathname.startsWith("/authority") ? "page" : undefined}
+              onClick={close}
+            >
               <span aria-hidden="true">👑</span>
               <span>Authority</span>
             </Link>
-            <Link href="/sales-lab" className="button button-soft nav-preview" onClick={close}>
+            <Link
+              href="/sales-lab"
+              className={`button button-soft nav-preview ${pathname.startsWith("/sales-lab") ? "nav-active" : ""}`}
+              aria-current={pathname.startsWith("/sales-lab") ? "page" : undefined}
+              onClick={close}
+            >
               <span aria-hidden="true">🎯</span>
               <span>Sales Page Lab</span>
             </Link>

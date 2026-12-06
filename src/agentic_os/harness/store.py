@@ -606,6 +606,8 @@ class HarnessStore:
             return cur.rowcount > 0
 
     def _hydrate_authority(self, row: sqlite3.Row) -> Dict[str, Any]:
+        raw_mcq = json.loads(row["mcq_answers_json"] or "{}")
+        custom_answers = raw_mcq.pop("__custom", {}) if isinstance(raw_mcq, dict) else {}
         return {
             "authority_id": row["authority_id"],
             "user_id": row["user_id"],
@@ -619,7 +621,8 @@ class HarnessStore:
             "available_hours": float(row["available_hours"]),
             "budget_usd": float(row["budget_usd"]),
             "time_horizon_months": int(row["time_horizon_months"]),
-            "mcq_answers": json.loads(row["mcq_answers_json"] or "{}"),
+            "mcq_answers": raw_mcq,
+            "custom_answers": custom_answers,
             "intake_breakdown": json.loads(row["intake_breakdown_json"] or "{}"),
             "capability_clusters": json.loads(row["capability_clusters_json"] or "[]"),
             "capability_intersections": json.loads(row["capability_intersections_json"] or "[]"),
@@ -643,7 +646,10 @@ class HarnessStore:
                 (authority_id, user_id),
             ).fetchone()
             created_at = existing["created_at"] if existing else now
-            mcq_json = json.dumps(data.get("mcq_answers", {}))
+            packed_mcq = dict(data.get("mcq_answers", {}))
+            if data.get("custom_answers"):
+                packed_mcq["__custom"] = data["custom_answers"]
+            mcq_json = json.dumps(packed_mcq)
             intake_json = json.dumps(data.get("intake_breakdown", {}))
             clusters_json = json.dumps(data.get("capability_clusters", []))
             inter_json = json.dumps(data.get("capability_intersections", []))

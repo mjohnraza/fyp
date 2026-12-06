@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowLeft, Check, PlugZap } from "lucide-react";
+import { Check, PlugZap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CHANNELS_META, ChannelSymbol, type ChannelId } from "../../components/channel-icons";
 import { SiteFooter, SiteHeader } from "../../components/site-shell";
-import { ShinyHeart } from "../../components/theme-toggle";
 import {
   defaultIntegrations,
   fetchAllIntegrations,
@@ -65,31 +63,6 @@ export default function IntegrationsView() {
       <SiteHeader isLanding={false} />
 
       <main id="main" className={styles.shell}>
-        <div className="topBackBar">
-          <div className="backPillGroup">
-            <Link href="/app" className="backPill">
-              <ArrowLeft size={14} aria-hidden="true" />
-              <span>Back to Workspace</span>
-            </Link>
-            <Link href="/customers" className="backPill">
-              <ShinyHeart size={14} />
-              <span>Serve Your Customers</span>
-            </Link>
-            <Link href="/authority" className="backPill">
-              <span aria-hidden="true">👑</span>
-              <span>Authority</span>
-            </Link>
-            <Link href="/sales-lab" className="backPill">
-              <span aria-hidden="true">🎯</span>
-              <span>Sales Page Lab</span>
-            </Link>
-            <Link href="/vault" className="backPill">
-              <span aria-hidden="true">🎁</span>
-              <span>Vault</span>
-            </Link>
-          </div>
-        </div>
-
         <header className={styles.header}>
           <div>
             <span className={styles.kicker}>

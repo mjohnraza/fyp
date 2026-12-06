@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import {
-  ArrowLeft,
   ArrowRight,
   Check,
   Copy,
@@ -14,7 +13,6 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SiteFooter, SiteHeader } from "../../components/site-shell";
-import { ShinyHeart } from "../../components/theme-toggle";
 import { currency, readable } from "../workspace/analysis-results";
 import {
   formatVaultMarkdown,
@@ -91,31 +89,6 @@ export default function VaultView() {
       <SiteHeader isLanding={false} />
 
       <main id="main" className={styles.vaultShell}>
-        <div className="topBackBar">
-          <div className="backPillGroup">
-            <Link href="/app" className="backPill">
-              <ArrowLeft size={14} aria-hidden="true" />
-              <span>Back to Workspace</span>
-            </Link>
-            <Link href="/customers" className="backPill">
-              <ShinyHeart size={14} />
-              <span>Serve Your Customers</span>
-            </Link>
-            <Link href="/integrations" className="backPill">
-              <span aria-hidden="true">🔌</span>
-              <span>Integrations</span>
-            </Link>
-            <Link href="/authority" className="backPill">
-              <span aria-hidden="true">👑</span>
-              <span>Authority</span>
-            </Link>
-            <Link href="/sales-lab" className="backPill">
-              <span aria-hidden="true">🎯</span>
-              <span>Sales Page Lab</span>
-            </Link>
-          </div>
-        </div>
-
         <header className={styles.vaultHeader}>
           <div>
             <span className={styles.vaultKicker}>

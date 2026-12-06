@@ -190,6 +190,17 @@ h1, .section h2, .decision h2 { line-height: 1.02; letter-spacing: -.06em; }
   transform: translateY(-2px);
   box-shadow: 0 7px 18px rgba(138, 48, 34, 0.14);
 }
+.site-header .nav-active {
+  background: #fdeae0;
+  border: 1px solid #d99b84;
+  color: #8f2d21;
+  font-weight: 640;
+}
+html[data-theme="dark"] .site-header .nav-active {
+  background: #331e19;
+  border-color: #c86753;
+  color: #ffdcd1;
+}
 @media (min-width: 801px) {
   .landing .site-header[data-compact="true"] .nav-links { gap: clamp(6px, 1.2vw, 16px); }
 }

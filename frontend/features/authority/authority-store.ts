@@ -6,10 +6,29 @@ export interface AuthorityMcqOption {
   hint: string;
 }
 
+export interface AuthorityCustomInputs {
+  q1_focus_custom: string;
+  q2_pair_custom: string;
+  q3_proof_custom: string;
+  q4_channel_custom: string;
+  q5_hours_custom?: number;
+  q6_budget_custom?: number;
+  q6_horizon_custom?: number;
+}
+
+export const DEFAULT_CUSTOM_ANSWERS: AuthorityCustomInputs = {
+  q1_focus_custom: "",
+  q2_pair_custom: "",
+  q3_proof_custom: "",
+  q4_channel_custom: "",
+};
+
 export interface AuthorityMcqQuestion {
   id: string;
   pillar: "Context" | "Capability Intersection" | "Evidence" | "Channel" | "Constraints";
   question: string;
+  customLabel: string;
+  customPlaceholder: string;
   options: AuthorityMcqOption[];
 }
 
@@ -18,6 +37,8 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
     id: "q1_focus",
     pillar: "Context",
     question: "Which kind of work do people ask you to build most often?",
+    customLabel: "Or type your own main skills",
+    customPlaceholder: "Example: Next.js, Stripe billing, PostgreSQL",
     options: [
       {
         value: "WORKFLOW_AUTOMATION",
@@ -45,6 +66,8 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
     id: "q2_pair",
     pillar: "Capability Intersection",
     question: "Which second skill pairs well with your main work?",
+    customLabel: "Or type a second skill to pair",
+    customPlaceholder: "Example: Webhooks, Slack bots, audit logs",
     options: [
       {
         value: "apis_webhooks",
@@ -72,6 +95,8 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
     id: "q3_proof",
     pillar: "Evidence",
     question: "What proof of your work can you show a buyer today?",
+    customLabel: "Or type a specific project or win",
+    customPlaceholder: "Example: Automated invoice matching for a local clinic",
     options: [
       {
         value: "client_work",
@@ -99,6 +124,8 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
     id: "q4_channel",
     pillar: "Channel",
     question: "How would you rather meet your first few buyers?",
+    customLabel: "Or type your preferred outreach channel",
+    customPlaceholder: "Example: WhatsApp groups, cold email, Discord",
     options: [
       {
         value: "direct_outreach",
@@ -126,6 +153,8 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
     id: "q5_hours",
     pillar: "Constraints",
     question: "How many hours each week can you put into building and talking to buyers?",
+    customLabel: "Or type exact hours per week",
+    customPlaceholder: "Example: 12",
     options: [
       {
         value: "5_10",
@@ -153,6 +182,8 @@ export const HUMANIZED_AUTHORITY_MCQS: AuthorityMcqQuestion[] = [
     id: "q6_budget",
     pillar: "Constraints",
     question: "What starting budget and timeline feel comfortable right now?",
+    customLabel: "Or enter budget (USD) and months",
+    customPlaceholder: "Budget USD (e.g. 300)",
     options: [
       {
         value: "lean_0_200",
@@ -224,6 +255,7 @@ export interface AuthorityProfileRecord {
   budget_usd: number;
   time_horizon_months: number;
   mcq_answers: Record<string, string>;
+  custom_answers?: AuthorityCustomInputs;
   intake_breakdown: {
     capability?: {
       title?: string;
@@ -336,6 +368,7 @@ export async function generateAndSaveAuthority(input: {
   authority_id?: string;
   founder_name?: string;
   mcq_answers: Record<string, string>;
+  custom_answers?: Partial<AuthorityCustomInputs>;
   category?: string;
   bio?: string;
   skills_text?: string;

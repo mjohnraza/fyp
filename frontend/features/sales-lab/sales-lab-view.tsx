@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
   ChevronRight,
   Copy,
   Download,
+  ExternalLink,
   HeartHandshake,
   PlugZap,
   Sparkles,
@@ -111,6 +112,27 @@ export default function SalesLabView() {
   const [showRepliesToggle, setShowRepliesToggle] = useState(false);
   const [showChannelsToggle, setShowChannelsToggle] = useState(false);
   const [showSavedToggle, setShowSavedToggle] = useState(false);
+  const [channelMenuOpen, setChannelMenuOpen] = useState(false);
+
+  function buildQuickLaunchUrl(channel: ChannelId, message: string): string {
+    const encoded = encodeURIComponent(message);
+    switch (channel) {
+      case "whatsapp":
+        return `https://wa.me/?text=${encoded}`;
+      case "instagram":
+        return "https://www.instagram.com/direct/inbox/";
+      case "telegram":
+        return `https://t.me/share/url?text=${encoded}`;
+      case "gmail":
+        return `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(draft.experiment_title)}&body=${encoded}`;
+      case "substack":
+        return "https://substack.com/chat";
+      case "reddit":
+        return "https://www.reddit.com/message/compose/";
+      case "linkedin":
+        return "https://www.linkedin.com/messaging/";
+    }
+  }
 
   function toggleStep(stepKey: keyof typeof openSteps) {
     setOpenSteps((prev) => ({ ...prev, [stepKey]: !prev[stepKey] }));
@@ -351,12 +373,12 @@ export default function SalesLabView() {
     if (selectedCustomerId) {
       const existing = customers.find((c) => c.customer_id === selectedCustomerId);
       if (existing) {
-        const noteEntry = `[Sales Message · ${savedExp.target_channel}] ${savedExp.custom_emojis}\n${savedExp.full_sales_script}`;
+        const summaryLine = `Linked ${savedExp.target_channel} message: "${savedExp.experiment_title}"`;
         const updatedCust = await syncCustomerToServer({
           ...existing,
           solution_offer: solutionOffer || existing.solution_offer || savedExp.asset_positioning,
           status: existing.status === "Discovery" ? "Serving Asset" : existing.status,
-          notes: existing.notes ? `${noteEntry}\n---\n${existing.notes}` : noteEntry,
+          notes: summaryLine,
         });
         setCustomers((prev) => prev.map((c) => (c.customer_id === updatedCust.customer_id ? updatedCust : c)));
         targetCustId = updatedCust.customer_id;
@@ -374,7 +396,7 @@ export default function SalesLabView() {
         root_cause: rootCause.trim(),
         solution_offer: solutionOffer.trim() || savedExp.asset_positioning,
         status: "Serving Asset",
-        notes: `[Sales Message · ${savedExp.target_channel}]\n${savedExp.full_sales_script}`,
+        notes: `Linked ${savedExp.target_channel} message: "${savedExp.experiment_title}"`,
       });
       setCustomers((prev) => [createdCust, ...prev]);
       targetCustId = createdCust.customer_id;
@@ -438,31 +460,6 @@ export default function SalesLabView() {
       <SiteHeader isLanding={false} />
 
       <main id="main" className={styles.shell}>
-        <div className="topBackBar">
-          <div className="backPillGroup">
-            <Link href="/app" className="backPill">
-              <ArrowLeft size={14} aria-hidden="true" />
-              <span>Back to Workspace</span>
-            </Link>
-            <Link href="/customers" className="backPill">
-              <ShinyHeart size={14} />
-              <span>Serve Your Customers</span>
-            </Link>
-            <Link href="/integrations" className="backPill">
-              <span aria-hidden="true">🔌</span>
-              <span>Integrations</span>
-            </Link>
-            <Link href="/authority" className="backPill">
-              <span aria-hidden="true">👑</span>
-              <span>Authority</span>
-            </Link>
-            <Link href="/vault" className="backPill">
-              <span aria-hidden="true">🎁</span>
-              <span>Vault</span>
-            </Link>
-          </div>
-        </div>
-
         <header className={styles.header}>
           <div className={styles.headerTop}>
             <div>
@@ -1004,6 +1001,51 @@ export default function SalesLabView() {
                     <span>{isSaving ? "Saving..." : "Send to Customer"}</span>
                     <ArrowRight size={14} aria-hidden="true" />
                   </button>
+                  <div className={styles.channelPickerWrap}>
+                    <button
+                      type="button"
+                      className={styles.softBtn}
+                      aria-expanded={channelMenuOpen}
+                      onClick={() => setChannelMenuOpen((v) => !v)}
+                    >
+                      <ChannelSymbol channel={draft.target_channel} size={15} />
+                      <span>Send via Channel</span>
+                      <ChevronDown size={14} aria-hidden="true" />
+                    </button>
+                    {channelMenuOpen && (
+                      <div className={styles.channelDropdownMenu} role="menu" aria-label="Choose outreach channel">
+                        {CHANNELS_META.map((ch) => {
+                          const isOn = Boolean(integrations.find((i) => i.channel === ch.id)?.enabled);
+                          const msgBody = `${draft.full_sales_script}${draft.call_to_action ? `\n\n${draft.call_to_action}` : ""}`;
+                          return (
+                            <a
+                              key={ch.id}
+                              role="menuitem"
+                              href={buildQuickLaunchUrl(ch.id, msgBody)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={styles.channelDropdownItem}
+                              onClick={() => {
+                                setDraft((prev) => ({ ...prev, target_channel: ch.id }));
+                                setChannelMenuOpen(false);
+                              }}
+                            >
+                              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                                <ChannelSymbol channel={ch.id} size={16} />
+                                <span>Open {ch.name}</span>
+                              </span>
+                              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                                <small style={{ color: isOn ? "#1d854f" : "#8f756b", fontWeight: 700 }}>
+                                  {isOn ? "ON" : "OFF"}
+                                </small>
+                                <ExternalLink size={12} aria-hidden="true" />
+                              </span>
+                            </a>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                   <button
                     type="button"
                     className={styles.softBtn}

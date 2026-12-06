@@ -38,6 +38,8 @@ import { type ChangeEvent, type FormEvent, type KeyboardEvent, Fragment, useEffe
 import { Brand } from "../../components/site-shell";
 import { ColorHouse, ShinyHeart, ThemeToggleButton } from "../../components/theme-toggle";
 import {
+  type AuthorityCustomInputs,
+  DEFAULT_CUSTOM_ANSWERS,
   DEFAULT_MCQ_ANSWERS,
   fetchLatestAuthority,
   generateAndSaveAuthority,
@@ -383,6 +385,7 @@ export default function Workspace() {
   const [authorityGateOpen, setAuthorityGateOpen] = useState(false);
   const [authorityStepIdx, setAuthorityStepIdx] = useState(0);
   const [authorityAnswers, setAuthorityAnswers] = useState<Record<string, string>>(DEFAULT_MCQ_ANSWERS);
+  const [authorityCustom, setAuthorityCustom] = useState<AuthorityCustomInputs>(DEFAULT_CUSTOM_ANSWERS);
   const [authoritySaving, setAuthoritySaving] = useState(false);
   const [connectorsOpen, setConnectorsOpen] = useState(false);
   const [skillsList, setSkillsList] = useState<SkillSummary[]>([]);
@@ -3163,6 +3166,101 @@ export default function Workspace() {
                         );
                       })}
                     </div>
+
+                    <div style={{ display: "grid", gap: "4px", paddingTop: "4px" }}>
+                      <label htmlFor={`ws-auth-custom-${q.id}`} style={{ fontSize: "0.78rem", fontWeight: 650, color: "var(--muted)" }}>
+                        {q.customLabel}
+                      </label>
+                      {q.id === "q5_hours" ? (
+                        <input
+                          id={`ws-auth-custom-${q.id}`}
+                          type="number"
+                          min={1}
+                          max={100}
+                          placeholder={q.customPlaceholder}
+                          value={authorityCustom.q5_hours_custom ?? ""}
+                          onChange={(e) => {
+                            const val = e.target.value ? Number(e.target.value) : undefined;
+                            setAuthorityCustom((prev) => ({ ...prev, q5_hours_custom: val }));
+                          }}
+                          style={{
+                            width: "100%",
+                            padding: "8px 11px",
+                            borderRadius: "10px",
+                            border: "1px solid var(--line)",
+                            background: "var(--surface)",
+                            color: "var(--text)",
+                            font: "inherit",
+                            fontSize: "0.85rem",
+                          }}
+                        />
+                      ) : q.id === "q6_budget" ? (
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                          <input
+                            id={`ws-auth-custom-${q.id}`}
+                            type="number"
+                            min={0}
+                            max={1000000}
+                            placeholder="Budget USD (e.g. 300)"
+                            value={authorityCustom.q6_budget_custom ?? ""}
+                            onChange={(e) => {
+                              const val = e.target.value ? Number(e.target.value) : undefined;
+                              setAuthorityCustom((prev) => ({ ...prev, q6_budget_custom: val }));
+                            }}
+                            style={{
+                              width: "100%",
+                              padding: "8px 11px",
+                              borderRadius: "10px",
+                              border: "1px solid var(--line)",
+                              background: "var(--surface)",
+                              color: "var(--text)",
+                              font: "inherit",
+                              fontSize: "0.85rem",
+                            }}
+                          />
+                          <input
+                            type="number"
+                            min={1}
+                            max={60}
+                            placeholder="Months (e.g. 6)"
+                            value={authorityCustom.q6_horizon_custom ?? ""}
+                            onChange={(e) => {
+                              const val = e.target.value ? Number(e.target.value) : undefined;
+                              setAuthorityCustom((prev) => ({ ...prev, q6_horizon_custom: val }));
+                            }}
+                            style={{
+                              width: "100%",
+                              padding: "8px 11px",
+                              borderRadius: "10px",
+                              border: "1px solid var(--line)",
+                              background: "var(--surface)",
+                              color: "var(--text)",
+                              font: "inherit",
+                              fontSize: "0.85rem",
+                            }}
+                          />
+                        </div>
+                      ) : (
+                        <input
+                          id={`ws-auth-custom-${q.id}`}
+                          placeholder={q.customPlaceholder}
+                          value={(authorityCustom[`${q.id}_custom` as keyof AuthorityCustomInputs] as string | undefined) ?? ""}
+                          onChange={(e) =>
+                            setAuthorityCustom((prev) => ({ ...prev, [`${q.id}_custom`]: e.target.value }))
+                          }
+                          style={{
+                            width: "100%",
+                            padding: "8px 11px",
+                            borderRadius: "10px",
+                            border: "1px solid var(--line)",
+                            background: "var(--surface)",
+                            color: "var(--text)",
+                            font: "inherit",
+                            fontSize: "0.85rem",
+                          }}
+                        />
+                      )}
+                    </div>
                   </div>
                 );
               })()}
@@ -3212,6 +3310,7 @@ export default function Workspace() {
                           const generated = await generateAndSaveAuthority({
                             founder_name: profile.founder_name || user?.full_name || "Founder",
                             mcq_answers: authorityAnswers,
+                            custom_answers: authorityCustom,
                           });
                           setProfile((prev) => ({
                             ...prev,
