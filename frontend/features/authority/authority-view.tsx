@@ -35,6 +35,7 @@ export default function AuthorityView() {
   const router = useRouter();
   const [userId, setUserId] = useState<string>("");
   const [founderName, setFounderName] = useState("");
+  const [accountName, setAccountName] = useState("");
   const [mcqAnswers, setMcqAnswers] = useState<Record<string, string>>(DEFAULT_MCQ_ANSWERS);
   const [customAnswers, setCustomAnswers] = useState<AuthorityCustomInputs>(DEFAULT_CUSTOM_ANSWERS);
   const [openMcq, setOpenMcq] = useState<string>("q1_focus");
@@ -56,6 +57,7 @@ export default function AuthorityView() {
           const me = (await meRes.json()) as { user_id?: string; full_name?: string };
           currentUserId = me.user_id || "";
           currentFullName = me.full_name || "";
+          setAccountName(currentFullName);
           setUserId(currentUserId);
           if (currentFullName) setFounderName(currentFullName);
         }
@@ -84,7 +86,7 @@ export default function AuthorityView() {
       const result = await generateAndSaveAuthority(
         {
           authority_id: authority?.authority_id,
-          founder_name: founderName.trim() || "Founder",
+          founder_name: founderName.trim() || accountName || "Founder",
           mcq_answers: overrideAnswers ?? mcqAnswers,
           custom_answers: customAnswers,
         },

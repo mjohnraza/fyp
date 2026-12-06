@@ -33,6 +33,7 @@ import {
   updateIntegrationSetting,
   type IntegrationSetting,
 } from "../integrations/integrations-store";
+import { resolveSavedFounderName } from "../authority/authority-store";
 import { upsertVaultItem } from "../vault/vault-store";
 import {
   CLICKABLE_SALES_EMOJIS,
@@ -95,6 +96,7 @@ export default function SalesLabView() {
   const [rootCause, setRootCause] = useState("");
   const [solutionOffer, setSolutionOffer] = useState("");
   const [skillsText, setSkillsText] = useState("python, fastapi, n8n");
+  const [founderName, setFounderName] = useState("");
 
   const [draft, setDraft] = useState<SalesExperimentRecord>(createEmptyExperiment);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -152,11 +154,13 @@ export default function SalesLabView() {
     setIntegrations(loadLocalIntegrations());
     setExperiments(loadLocalSalesExperiments());
     void (async () => {
-      const [custs, ints, exps] = await Promise.all([
+      const [custs, ints, exps, savedFounderName] = await Promise.all([
         fetchAllCustomers(),
         fetchAllIntegrations(),
         fetchSalesExperiments(),
+        resolveSavedFounderName(),
       ]);
+      if (savedFounderName) setFounderName(savedFounderName);
       setCustomers(custs);
       setIntegrations(ints);
       setExperiments(exps);
@@ -255,7 +259,7 @@ export default function SalesLabView() {
     setNotice("");
     try {
       const generated = await generateSalesScriptDraft({
-        founder_name: "Founder",
+        founder_name: founderName || "Founder",
         customer_id: selectedCustomerId || undefined,
         customer_name: draft.customer_name,
         company: draft.company,
@@ -363,7 +367,7 @@ export default function SalesLabView() {
       title: draft.experiment_title,
       mode: "agent",
       category: draft.category,
-      founderName: "Founder",
+      founderName: founderName || "Founder",
       bio: "Sales Page Lab Message",
       skillsText,
       status: "COMPLETED",

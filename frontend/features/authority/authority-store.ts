@@ -406,6 +406,23 @@ export async function fetchLatestAuthority(userId?: string): Promise<AuthorityPr
   }
 }
 
+export async function resolveSavedFounderName(userId?: string): Promise<string> {
+  const authority = await fetchLatestAuthority(userId);
+  const saved = authority?.founder_name?.trim();
+  if (saved) return saved;
+  try {
+    const res = await fetch("/api/v1/auth/me", { headers: { "X-Workspace-Request": "1" } });
+    if (res.ok) {
+      const me = (await res.json()) as { full_name?: string };
+      const accountName = me.full_name?.trim();
+      if (accountName) return accountName;
+    }
+  } catch {
+    // Fall through to an empty name so callers can keep their own default
+  }
+  return "";
+}
+
 export async function generateAndSaveAuthority(
   input: {
     authority_id?: string;
